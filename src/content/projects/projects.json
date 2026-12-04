@@ -54,5 +54,34 @@
         "martina-nette-uBjBr9CvNiw-unsplash.jpg"
       ]
     }
+  },
+  {
+    "id": "project-15",
+    "slug": "semantic-motion-framework",
+    "title": "Semantic Motion Framework",
+    "orientation": "landscape",
+    "description": "A bachelor’s thesis project and browser-based editor for choosing UI motion by meaning. The prototype lets users preview animations, read the rationale behind them and export CSS or Framer Motion code.",
+    "roles": [
+      "Research & Concept",
+      "Interaction Design",
+      "Frontend Development"
+    ],
+    "visitUrl": "https://semantic-motion-framework.vercel.app/",
+    "detail": {
+      "overviewHeadline": "An animation framework built around what movement communicates.",
+      "overviewMeta": "The framework maps six interface components across five dimensions of meaning. Each mapping connects feedback, state changes, direction, hierarchy or attention to motion parameters and gives a rationale grounded in semiotics, perception and motion design.",
+      "processHeadline": "From research and proofs of concept to an interactive editor.",
+      "processMeta": "The React and TypeScript prototype brings mapping validation, live previews and code export together. The framework map links to individual editor examples, where users can inspect how a motion was chosen and what else it might communicate."
+    },
+    "assets": {
+      "folder": "semantic-motion-framework",
+      "fallbackThumbnail": "maico-amorim-SJWPKMb9u-k-unsplash.jpg",
+      "fallbackDetails": [
+        "rene-wild-Oh3vQqRu0WU-unsplash.jpg",
+        "willian-justen-de-vasconcelos-nrO1MdlNelA-unsplash.jpg",
+        "atul-pandey-Mrhk78uramI-unsplash.jpg",
+        "martina-nette-uBjBr9CvNiw-unsplash.jpg"
+      ]
+    }
   }
 ]

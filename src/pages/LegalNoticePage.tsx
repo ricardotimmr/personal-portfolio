@@ -1,12 +1,9 @@
-import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
+import { useLegalLocale } from './useLegalLocale'
 import './LegalPages.css'
 
-type LegalNoticeLocale = 'en' | 'de'
-
 function LegalNoticePage() {
-  const [locale, setLocale] = useState<LegalNoticeLocale>('de')
+  const { locale, selectLocale, hasChangedLocale } = useLegalLocale()
   const isEnglish = locale === 'en'
 
   return (
@@ -16,7 +13,7 @@ function LegalNoticePage() {
           <button
             type="button"
             className={`legal-page__lang-button ${!isEnglish ? 'is-active' : ''}`}
-            onClick={() => setLocale('de')}
+            onClick={() => selectLocale('de')}
             aria-pressed={!isEnglish}
           >
             DE
@@ -24,24 +21,22 @@ function LegalNoticePage() {
           <button
             type="button"
             className={`legal-page__lang-button ${isEnglish ? 'is-active' : ''}`}
-            onClick={() => setLocale('en')}
+            onClick={() => selectLocale('en')}
             aria-pressed={isEnglish}
           >
             EN
           </button>
         </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
+        <div
+          role="region"
+          aria-live="polite"
+          aria-label={isEnglish ? 'Legal notice in English' : 'Impressum auf Deutsch'}
+          lang={locale}
+        >
+          <div
             key={locale}
-            className="legal-page__locale-content"
-            role="region"
-            aria-live="polite"
-            aria-label={isEnglish ? 'Legal notice in English' : 'Impressum auf Deutsch'}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className={`legal-page__locale-content${hasChangedLocale ? ' legal-page__locale-content--entering' : ''}`}
           >
             {isEnglish ? (
               <>
@@ -172,8 +167,8 @@ function LegalNoticePage() {
                 </Link>
               </p>
             </section>
-          </motion.div>
-        </AnimatePresence>
+          </div>
+        </div>
       </div>
     </main>
   )

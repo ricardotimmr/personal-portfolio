@@ -42,7 +42,7 @@ Notes:
 - `assets.folder` should usually match `slug`.
 - `fallbackThumbnail`/`fallbackDetails` are only fallback files if generated images are missing.
 
-## 2) Add raw images (5 files total)
+## 2) Add raw images
 
 Create this folder:
 
@@ -61,11 +61,7 @@ Add these exact filenames (extension can vary):
 - `detail-03.<ext>`
 - `detail-04.<ext>`
 
-Important:
-- The `thumbnail` image is used in both places:
-1. Work page project card image
-2. Project detail hero image
-- There is no separate `hero` source file.
+The `thumbnail` image supplies the project detail hero and is also used for the Work and gallery cards by default. Add an optional `cover.<ext>` for a different card image. Add `gallery-cover.<ext>` when the gallery zoom needs more space around the subject. To update those card images, run `npm run optimize:projects -- --project my-new-project --slot cover,gallery-cover`.
 
 ## 3) Run optimizer pipeline
 
@@ -106,7 +102,7 @@ npm run dev
 
 Check:
 - Work page card image renders.
-- Project detail hero renders (same source as thumbnail, different responsive sizing).
+- Project detail hero renders from the `thumbnail` source, including projects with a separate card cover.
 - 4 detail images render.
 - Description, roles, visit URL, and text blocks render.
 

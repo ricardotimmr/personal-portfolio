@@ -248,6 +248,7 @@ type TransitionWindow = Window & {
 
 type PageTransitionProps = {
   renderRoute: (location: Location) => ReactNode
+  prepareRoute?: (pathname: string) => Promise<void> | undefined
   onTransitioningChange?: (isTransitioning: boolean) => void
   onDisplayedLocationKeyChange?: (key: string) => void
 }
@@ -258,6 +259,7 @@ type PageTransitionOutgoingLayerStyle = CSSProperties & {
 
 function PageTransition({
   renderRoute,
+  prepareRoute,
   onTransitioningChange,
   onDisplayedLocationKeyChange,
 }: PageTransitionProps) {
@@ -276,6 +278,7 @@ function PageTransition({
   const outgoingDimRef = useRef<HTMLDivElement | null>(null)
   const incomingTweenRef = useRef<gsap.core.Tween | null>(null)
   const displayLocationRef = useRef(location)
+  const requestedLocationKeyRef = useRef<string | null>(location.key)
   const incomingLocationRef = useRef<Location | null>(null)
   const isTransitioningRef = useRef(false)
   const pendingLocationRef = useRef<Location | null>(null)
@@ -320,10 +323,17 @@ function PageTransition({
     displayLocationRef.current = displayLocation
   }, [displayLocation])
 
+  useLayoutEffect(() => {
+    requestedLocationKeyRef.current = location.key
+    return () => {
+      requestedLocationKeyRef.current = null
+    }
+  }, [location.key])
+
   const startTransition = useCallback(
-    (nextLocation: Location) => {
+    function start(nextLocation: Location) {
       const currentDisplayLocation = displayLocationRef.current
-      if (nextLocation.key === currentDisplayLocation.key) {
+      if (nextLocation.key !== requestedLocationKeyRef.current || nextLocation.key === currentDisplayLocation.key) {
         return
       }
 
@@ -336,6 +346,12 @@ function PageTransition({
       }
 
       if (activeTransitionTargetKeyRef.current === nextLocation.key) {
+        return
+      }
+
+      const preparation = prepareRoute?.(nextLocation.pathname)
+      if (preparation) {
+        void preparation.then(() => start(nextLocation))
         return
       }
 
@@ -364,7 +380,7 @@ function PageTransition({
       setIncomingLocation(nextLocation)
       setIsTransitioning(true)
     },
-    [],
+    [prepareRoute],
   )
 
   const finishTransition = useCallback(

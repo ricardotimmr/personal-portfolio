@@ -1,10 +1,53 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, ArrowUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import './SiteFooter.css'
 
-function SiteFooter() {
+const FOOTER_BACKGROUND_PRELOAD_DISTANCE_PX = 1200
+
+function SiteFooter({ eagerBackground = false }: { eagerBackground?: boolean }) {
   const [isContactOverlayOpen, setIsContactOverlayOpen] = useState(false)
+  const [hasApproachedFooter, setHasApproachedFooter] = useState(false)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const showBackground = eagerBackground || hasApproachedFooter || typeof IntersectionObserver === 'undefined'
+
+  useEffect(() => {
+    const panel = panelRef.current
+    if (showBackground || !panel) return
+
+    let observer: IntersectionObserver
+
+    function stopObserving() {
+      observer.disconnect()
+      window.removeEventListener('scroll', extendPreloadDistance)
+    }
+
+    const loadOnIntersection: IntersectionObserverCallback = (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+
+      stopObserving()
+      setHasApproachedFooter(true)
+    }
+
+    const extendPreloadDistance = () => {
+      if (window.scrollY <= 0) return
+
+      stopObserving()
+      observer = new IntersectionObserver(loadOnIntersection, {
+        rootMargin: `0px 0px ${FOOTER_BACKGROUND_PRELOAD_DISTANCE_PX}px 0px`,
+      })
+      observer.observe(panel)
+    }
+
+    // At the top, only load an already-visible footer. Once scrolling starts,
+    // use a wider margin so the request can finish before the footer is reached.
+    observer = new IntersectionObserver(loadOnIntersection)
+    observer.observe(panel)
+    window.addEventListener('scroll', extendPreloadDistance, { passive: true })
+    extendPreloadDistance()
+
+    return stopObserving
+  }, [showBackground])
 
   const handleScrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -38,7 +81,7 @@ function SiteFooter() {
   return (
     <>
       <footer className="footer-section section--footer">
-        <div className="footer-panel">
+        <div className="footer-panel" ref={panelRef} data-background-active={showBackground ? '' : undefined}>
           <button type="button" className="footer-cta-link" onClick={() => setIsContactOverlayOpen(true)}>
             <span>ReADy</span>
             <span>wHeN</span>

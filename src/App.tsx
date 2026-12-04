@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom'
 import Navbar from './components/layout/Navbar/Navbar'
 import WipBanner from './components/layout/WipBanner/WipBanner'
 import SmoothScroll from './components/navigation/SmoothScroll/SmoothScroll'
@@ -11,8 +11,15 @@ import { useTheme } from './hooks/useTheme'
 import FreetimePage from './pages/FreetimePage'
 import IndexPage from './pages/IndexPage'
 import InfoPage from './pages/InfoPage'
-import LegalNoticePage from './pages/LegalNoticePage'
-import PrivacyPolicyPage from './pages/PrivacyPolicyPage'
+import {
+  getLegalPages,
+  legalNoticePath,
+  preloadLegalPages,
+  prepareLegalPageForNavigation,
+  privacyPolicyPath,
+  subscribeToLegalPages,
+  type LegalPageName,
+} from './pages/legalPageLoaders'
 import ProjectDetailPage from './pages/ProjectDetailPage'
 import WorkPage from './pages/WorkPage'
 import './App.css'
@@ -49,6 +56,29 @@ type AppRoutesProps = {
   isPageTransitioning: boolean
 }
 
+function DeferredLegalPage({ name }: { name: LegalPageName }) {
+  const pages = useSyncExternalStore(subscribeToLegalPages, getLegalPages)
+
+  useEffect(() => {
+    void preloadLegalPages()
+  }, [])
+
+  if (pages === undefined) {
+    return <main className="legal-page-load-state" aria-busy="true" />
+  }
+
+  if (pages === 'failed') {
+    return (
+      <main className="legal-page-load-state" lang="de">
+        <p role="status">Die Seite konnte nicht geladen werden. Bitte lade die Seite erneut.</p>
+        <Link to="/">Zur Startseite</Link>
+      </main>
+    )
+  }
+
+  return pages[name]
+}
+
 function AppRoutes({ routeLocation, isPageTransitioning }: AppRoutesProps) {
   return (
     <Routes location={routeLocation}>
@@ -57,8 +87,8 @@ function AppRoutes({ routeLocation, isPageTransitioning }: AppRoutesProps) {
       <Route path="/work/:projectSlug" element={<ProjectDetailPage isPageTransitioning={isPageTransitioning} />} />
       <Route path="/freetime" element={<FreetimePage />} />
       <Route path="/info" element={<InfoPage />} />
-      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
-      <Route path="/legal-notice" element={<LegalNoticePage />} />
+      <Route path={privacyPolicyPath} element={<DeferredLegalPage name="privacyPolicy" />} />
+      <Route path={legalNoticePath} element={<DeferredLegalPage name="legalNotice" />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
@@ -66,6 +96,7 @@ function AppRoutes({ routeLocation, isPageTransitioning }: AppRoutesProps) {
 
 function App() {
   const location = useLocation()
+  const isHome = location.pathname === '/'
   const [introPlayedInSession] = useState(() => hasIntroPlayedThisSession())
   const [displayedLocationKey, setDisplayedLocationKey] = useState(location.key)
   const [isPageTransitioning, setIsPageTransitioning] = useState(false)
@@ -82,12 +113,14 @@ function App() {
   }, [introPlayedInSession])
 
   useEffect(() => {
+    if (!isHome) return
+
     const image = new Image()
-    image.src = motionBlurHeroOptimized
     image.decoding = 'async'
     image.fetchPriority = 'high'
+    image.src = motionBlurHeroOptimized
     void image.decode().catch(() => undefined)
-  }, [])
+  }, [isHome])
 
   const shouldDeferRouteScrollSync = useMemo(
     () => isPageTransitioning || location.key !== displayedLocationKey,
@@ -110,6 +143,7 @@ function App() {
       ) : null}
 
       <PageTransition
+        prepareRoute={prepareLegalPageForNavigation}
         renderRoute={(routeLocation) => (
           <AppRoutes routeLocation={routeLocation} isPageTransitioning={isPageTransitioning} />
         )}

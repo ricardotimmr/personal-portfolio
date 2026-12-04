@@ -9,6 +9,7 @@ export type ResponsiveProjectImage = {
   webpSrcSet?: string
   avifSrcSet?: string
   sizes: string
+  aspectRatio?: number
 }
 
 export type ProjectNarrativeContent = {
@@ -28,6 +29,7 @@ export type ProjectRecord = {
   visitUrl?: string
   imageSrc: string
   thumbnailImage: ResponsiveProjectImage
+  galleryImage: ResponsiveProjectImage
   heroImage: ResponsiveProjectImage
   detailImages: [ResponsiveProjectImage, ResponsiveProjectImage, ResponsiveProjectImage, ResponsiveProjectImage]
   narrative: ProjectNarrativeContent
@@ -49,10 +51,11 @@ type ProjectContentRecord = {
   }
 }
 
-type ProjectImageSlot = 'thumbnail' | 'detail-01' | 'detail-02' | 'detail-03' | 'detail-04'
+type ProjectImageSlot = 'thumbnail' | 'cover' | 'gallery-cover' | 'detail-01' | 'detail-02' | 'detail-03' | 'detail-04'
 
 type GeneratedVariant = {
   width: number
+  height?: number
   src: string
 }
 
@@ -110,14 +113,14 @@ function buildGeneratedVariantIndex(modules: Record<string, string>) {
 
   Object.entries(modules).forEach(([modulePath, source]) => {
     const match = modulePath.match(
-      /\.\.\/assets\/projects\/generated\/([^/]+)\/(thumbnail|detail-0[1-4])-w(\d+)\.(avif|webp|jpe?g)$/,
+      /\.\.\/assets\/projects\/generated\/([^/]+)\/((?:thumbnail|cover|gallery-cover)(?:-card)?|detail-0[1-4])-w(\d+)(?:h(\d+))?\.(avif|webp|jpe?g)$/,
     )
 
     if (!match) {
       return
     }
 
-    const [, folder, slot, widthText, format] = match
+    const [, folder, slot, widthText, heightText, format] = match
     const width = Number.parseInt(widthText, 10)
     if (!Number.isFinite(width)) {
       return
@@ -131,7 +134,7 @@ function buildGeneratedVariantIndex(modules: Record<string, string>) {
         jpeg: [],
       }
 
-    const variant = { width, src: source }
+    const variant = { width, height: heightText ? Number(heightText) : undefined, src: source }
     if (format === 'avif') {
       existing.avif.push(variant)
     } else if (format === 'webp') {
@@ -174,12 +177,16 @@ function buildFallbackSourceMap() {
   return result
 }
 
-function toSrcSet(variants: GeneratedVariant[]) {
-  if (variants.length === 0) {
+function toSrcSet(variants: GeneratedVariant[] = [], cardVariants: GeneratedVariant[] = []) {
+  if (variants.length === 0 && cardVariants.length === 0) {
     return undefined
   }
 
-  return variants.map((variant) => `${variant.src} ${variant.width}w`).join(', ')
+  const sourcesByWidth = new Map([...cardVariants, ...variants].map(({ width, src }) => [width, src]))
+  return [...sourcesByWidth]
+    .sort(([firstWidth], [secondWidth]) => firstWidth - secondWidth)
+    .map(([width, src]) => `${src} ${width}w`)
+    .join(', ')
 }
 
 function resolveProjectImage(
@@ -188,14 +195,15 @@ function resolveProjectImage(
   fallbackFileName: string,
   sizes: string,
   alt: string,
+  includeCardVariants = false,
 ): ResponsiveProjectImage {
   const generated = generatedVariantIndex.get(`${folder}::${slot}`)
+  const cardVariants = includeCardVariants ? generatedVariantIndex.get(`${folder}::${slot}-card`) : undefined
   const fallbackSource = fallbackSourceByFileName.get(fallbackFileName)
 
   const jpegSource = generated?.jpeg.at(-1)?.src ?? fallbackSource
-  const webpSrcSet = toSrcSet(generated?.webp ?? [])
-  const avifSrcSet = toSrcSet(generated?.avif ?? [])
-  const jpegSrcSet = toSrcSet(generated?.jpeg ?? [])
+  const cover = cardVariants?.jpeg.at(-1)
+  const aspectRatio = cover?.height ? cover.width / cover.height : undefined
 
   if (!jpegSource) {
     throw new Error(`Missing fallback image source for "${fallbackFileName}".`)
@@ -204,10 +212,11 @@ function resolveProjectImage(
   return {
     alt,
     src: jpegSource,
-    jpegSrcSet,
-    webpSrcSet,
-    avifSrcSet,
+    jpegSrcSet: toSrcSet(generated?.jpeg, cardVariants?.jpeg),
+    webpSrcSet: toSrcSet(generated?.webp, cardVariants?.webp),
+    avifSrcSet: toSrcSet(generated?.avif, cardVariants?.avif),
     sizes,
+    aspectRatio,
   }
 }
 
@@ -241,18 +250,26 @@ function buildProjects() {
   }
 
   return input.filter(isProjectRecord).map((project) => {
+    const { folder, fallbackThumbnail } = project.assets
+    const cover = generatedVariantIndex.get(`${folder}::cover`)
     const thumbnailImage = resolveProjectImage(
-      project.assets.folder,
-      'thumbnail',
-      project.assets.fallbackThumbnail,
+      folder,
+      cover?.jpeg.length ? 'cover' : 'thumbnail',
+      fallbackThumbnail,
       thumbnailSizes,
       `${project.title} thumbnail`,
+      true,
     )
 
+    const galleryCover = generatedVariantIndex.get(`${folder}::gallery-cover`)
+    const galleryImage = galleryCover?.jpeg.length
+      ? resolveProjectImage(folder, 'gallery-cover', fallbackThumbnail, thumbnailSizes, thumbnailImage.alt, true)
+      : thumbnailImage
+
     const heroImage = resolveProjectImage(
-      project.assets.folder,
+      folder,
       'thumbnail',
-      project.assets.fallbackThumbnail,
+      fallbackThumbnail,
       detailSizes,
       `${project.title} hero image`,
     )
@@ -303,6 +320,7 @@ function buildProjects() {
       visitUrl: normalizeVisitUrl(project.visitUrl),
       imageSrc: thumbnailImage.src,
       thumbnailImage,
+      galleryImage,
       heroImage,
       detailImages,
       narrative: {

@@ -56,6 +56,7 @@ function ProjectDetailPage({ isPageTransitioning = false }: ProjectDetailPagePro
   const nextProject = hasProjectLoop ? PROJECTS[(projectIndex + 1) % PROJECTS.length] : null
 
   const {
+    showMinimap,
     mainContentRef,
     minimapRef,
     minimapFrameRef,
@@ -65,7 +66,7 @@ function ProjectDetailPage({ isPageTransitioning = false }: ProjectDetailPagePro
   } = useProjectDetailMinimap(project?.slug, isPageTransitioning)
 
   useEffect(() => {
-    if (isPageTransitioning) {
+    if (!showMinimap || isPageTransitioning) {
       setIsMinimapReady(false)
       return
     }
@@ -89,7 +90,7 @@ function ProjectDetailPage({ isPageTransitioning = false }: ProjectDetailPagePro
         window.cancelAnimationFrame(rafB)
       }
     }
-  }, [isPageTransitioning, projectSlug])
+  }, [isPageTransitioning, projectSlug, showMinimap])
 
   useEffect(() => {
     edgeDirectionRef.current = edgeDirection
@@ -258,13 +259,15 @@ function ProjectDetailPage({ isPageTransitioning = false }: ProjectDetailPagePro
         aria-hidden="true"
       />
 
-      <ProjectDetailMinimap
-        minimapRef={minimapRef}
-        minimapFrameRef={minimapFrameRef}
-        minimapHostRef={minimapHostRef}
-        minimapViewportRef={minimapViewportRef}
-        isReady={isMinimapReady}
-      />
+      {showMinimap ? (
+        <ProjectDetailMinimap
+          minimapRef={minimapRef}
+          minimapFrameRef={minimapFrameRef}
+          minimapHostRef={minimapHostRef}
+          minimapViewportRef={minimapViewportRef}
+          isReady={isMinimapReady}
+        />
+      ) : null}
 
       <div className="project-detail-content" ref={mainContentRef}>
         <section className="project-detail-section">

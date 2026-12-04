@@ -23,7 +23,7 @@ function WorkPage({ isPageTransitioning = false }: WorkPageProps) {
   const sectionRef = useRef<HTMLElement | null>(null)
   const [navigationLockedProjectIndex, setNavigationLockedProjectIndex] = useState<number | null>(null)
   const shouldFreezePanelState = isPageTransitioning || navigationLockedProjectIndex !== null
-  const { activeProjectIndex, isPanelFadedOut, panelTransition, updateScrollLinkedState } =
+  const { activeProjectIndex, isPanelFadedOut, panelTransition, scheduleScrollLinkedUpdate } =
     useWorkProjectPanelState(sectionRef, projects.length, shouldFreezePanelState)
   const cardFocusScrollRafRef = useRef<number | null>(null)
 
@@ -155,7 +155,7 @@ function WorkPage({ isPageTransitioning = false }: WorkPageProps) {
               <WorkProjectCard
                 key={project.id}
                 project={project}
-                onImageLoad={() => updateScrollLinkedState(true)}
+                onImageLoad={() => scheduleScrollLinkedUpdate(true)}
                 onProjectClick={(event) => handleProjectCardClick(event, index)}
               />
             ))}

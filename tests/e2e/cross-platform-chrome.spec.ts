@@ -15,7 +15,7 @@ test('main routes keep layout within viewport width', async ({ page }) => {
   const routes = ['/', '/work', '/info', '/privacy-policy', '/legal-notice']
   for (const route of routes) {
     await page.goto(route)
-    await expect(page.locator('main').first()).toBeVisible()
+    await expect(page.locator('main:not([aria-busy="true"])').first()).toBeVisible()
     const overflow = await page.evaluate(() => {
       return document.documentElement.scrollWidth - document.documentElement.clientWidth
     })
@@ -34,6 +34,135 @@ test('route transitions complete cleanly when navigating to info page', async ({
   await expect
     .poll(async () => ((await pageTransition.getAttribute('class')) ?? '').includes('is-transitioning'))
     .toBe(false)
+})
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`legal pages switch languages without blank frames (${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+
+    for (const [path, germanTitle, englishTitle] of [
+      ['/privacy-policy', 'Datenschutzerklärung', 'Privacy Policy'],
+      ['/legal-notice', 'Impressum', 'Legal Notice'],
+    ]) {
+      await page.goto(path)
+      const legalPage = page.locator('.page-transition__current .legal-page')
+      await expect(legalPage.getByRole('heading', { name: germanTitle, exact: true })).toBeVisible()
+      await expect(legalPage).toHaveCSS('background-color', 'rgb(248, 249, 249)')
+
+      for (const [language, title] of [['EN', englishTitle], ['DE', germanTitle]]) {
+        const button = legalPage.getByRole('button', { name: language, exact: true })
+        const frames = await button.evaluate(async (element: HTMLButtonElement) => {
+          const documentRegion = element.closest('.legal-page')?.querySelector('[aria-live="polite"]')
+          if (!documentRegion) throw new Error('Missing legal text region')
+
+          element.click()
+          const frames = []
+          for (let frame = 0; frame < 3; frame++) {
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+            frames.push([...documentRegion.querySelectorAll('.legal-page__locale-content')].map((content) => ({
+              heading: content.querySelector('h1')?.textContent,
+              opacity: Number(getComputedStyle(content).opacity),
+            })))
+          }
+          return frames
+        })
+
+        for (const frame of frames) {
+          expect(frame).toHaveLength(1)
+          expect(frame[0].heading).toBe(title)
+          expect(frame[0].opacity).toBeGreaterThanOrEqual(reducedMotion === 'reduce' ? 1 : 0.7)
+        }
+        await expect(button).toHaveAttribute('aria-pressed', 'true')
+        await expect(legalPage.locator('[aria-live="polite"]')).toHaveAttribute('lang', language.toLowerCase())
+      }
+    }
+  })
+}
+
+test('switching legal destinations still waits for the shared styles', async ({ page }) => {
+  const stylesheet = '**/assets/LegalPageBundle-*.css'
+  let releaseStyles: () => void = () => {}
+  const waitForStyles = new Promise<void>((resolve) => {
+    releaseStyles = resolve
+  })
+  await page.route(stylesheet, async (route) => {
+    await waitForStyles
+    await route.continue()
+  })
+  await page.goto('/info')
+
+  const currentPage = page.locator('.page-transition__current')
+  const incomingPage = page.locator('.page-transition__incoming-layer')
+  try {
+    const styleRequest = page.waitForRequest(stylesheet)
+    await currentPage.locator('.footer-legal__link[href="/privacy-policy"]').click()
+    await styleRequest
+    await expect(page).toHaveURL(/\/privacy-policy$/)
+    await expect(currentPage.locator('.info-page')).toBeVisible()
+    await expect(incomingPage).toHaveCount(0)
+
+    await page.goBack()
+    await expect(page).toHaveURL(/\/info$/)
+    await currentPage.locator('.footer-legal__link[href="/legal-notice"]').click()
+    await expect(page).toHaveURL(/\/legal-notice$/)
+    await expect(currentPage.locator('.info-page')).toBeVisible()
+    await expect(incomingPage).toHaveCount(0)
+  } finally {
+    releaseStyles()
+  }
+
+  await expect(incomingPage.locator('.legal-page')).toHaveCSS('background-color', 'rgb(248, 249, 249)')
+  await expect(currentPage.getByRole('heading', { name: 'Impressum', exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/info$/)
+  await expect(currentPage.locator('.info-page')).toBeVisible()
+})
+
+test('going back while legal JavaScript loads cancels the queued transition', async ({ page }) => {
+  const script = '**/assets/LegalPageBundle-*.js'
+  let releaseScript: () => void = () => {}
+  const waitForScript = new Promise<void>((resolve) => {
+    releaseScript = resolve
+  })
+  await page.route(script, async (route) => {
+    await waitForScript
+    await route.continue()
+  })
+  await page.goto('/info')
+
+  const currentPage = page.locator('.page-transition__current')
+  const scriptRequest = page.waitForRequest(script)
+  let scriptUrl: string
+  try {
+    await currentPage.locator('.footer-legal__link[href="/legal-notice"]').click()
+    scriptUrl = (await scriptRequest).url()
+    await expect(page).toHaveURL(/\/legal-notice$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/info$/)
+    await expect(currentPage.locator('.info-page')).toBeVisible()
+  } finally {
+    releaseScript()
+  }
+
+  await page.evaluate(async (url) => {
+    await import(url)
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    })
+  }, scriptUrl)
+  await expect(page.locator('.page-transition__incoming-layer')).toHaveCount(0)
+  await expect(currentPage.locator('.info-page')).toBeVisible()
+  await page.goForward()
+  await expect(currentPage.getByRole('heading', { name: 'Impressum', exact: true })).toBeVisible()
+})
+
+test('a failed legal chunk lets the visitor return to the homepage', async ({ page }) => {
+  await page.route('**/assets/LegalPageBundle-*.js', (route) => route.abort())
+  await page.goto('/legal-notice')
+  await expect(page.getByRole('status')).toHaveText('Die Seite konnte nicht geladen werden. Bitte lade die Seite erneut.')
+  await page.getByRole('link', { name: 'Zur Startseite' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator('.page-transition__current .index-page')).toBeVisible()
 })
 
 test('page transition performance fallback toggles for browser-specific profiles', async ({ page }) => {
@@ -123,6 +252,146 @@ test('navigation hover state animates text swap on desktop browsers', async ({ p
     .not.toBe(transformBeforeHover)
 })
 
+test('cursor trail keeps its catch-up motion and reappears at the pointer', async ({ page }) => {
+  await page.goto('/')
+
+  const trail = page.locator('.cursor-trail')
+  const trailX = () => trail.evaluate((element) => new DOMMatrixReadOnly(element.style.transform).m41)
+  await page.mouse.move(160, 150)
+  await expect.poll(trailX).toBe(154)
+  await expect.poll(() => trail.evaluate((element) => element.style.opacity)).toBe('1')
+
+  const nextFrameX = await trail.evaluate(async (element) => {
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 560, clientY: 150 }))
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
+    return new DOMMatrixReadOnly(element.style.transform).m41
+  })
+  expect(nextFrameX).toBe(234)
+  await expect.poll(trailX).toBeCloseTo(554, 1)
+
+  await page.evaluate(() => document.dispatchEvent(new MouseEvent('mouseleave')))
+  await expect.poll(() => trail.evaluate((element) => element.style.opacity)).toBe('0')
+  await page.mouse.move(320, 150)
+  await expect.poll(trailX).toBe(314)
+  await expect.poll(() => trail.evaluate((element) => element.style.opacity)).toBe('1')
+})
+
+test('Work keeps the panel direction, progress and fade after scroll and resize', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/work')
+
+  const panel = page.locator('.work-project-panel-fixed')
+  const layers = panel.locator('.work-project-panel-fixed__layer')
+  const copies = layers.locator('.work-project__copy--project')
+  const scrollTo = (y: number) => page.evaluate((position) => window.scrollTo(0, position), y)
+  const outgoingOffset = () => layers.first().evaluate((element) => parseFloat(element.style.transform.split(',')[1]))
+  const boundaryY = await page.locator('.work-project__media').evaluateAll(([first, second]) => {
+    const boundary = (first.getBoundingClientRect().bottom + second.getBoundingClientRect().top) / 2
+    return Math.round(window.scrollY + boundary - window.innerHeight / 2)
+  })
+
+  await scrollTo(boundaryY)
+  await expect(copies).toHaveText([/^Web-based file compression/, /^Interactive web tool/])
+  await expect.poll(outgoingOffset).toBeCloseTo(-50, 0)
+
+  await scrollTo(boundaryY + 200)
+  await expect(copies).toHaveText([/^Interactive web tool/])
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(panel).toHaveClass(/is-faded-out/)
+
+  await scrollTo(boundaryY)
+  await expect(panel).not.toHaveClass(/is-faded-out/)
+  await expect(copies).toHaveText([/^Interactive web tool/, /^Web-based file compression/])
+  await expect.poll(outgoingOffset).toBeCloseTo(50, 0)
+
+  await page.setViewportSize({ width: 1440, height: 1220 })
+  await expect(copies).toHaveText([/^Interactive web tool/])
+})
+
+test('the project minimap mounts above 1100 pixels and follows scroll after resizing', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 900 })
+  await page.goto('/work/shrinkify-entwicklungsprojekt')
+  await expect(page.locator('.project-detail-hero')).toBeVisible()
+
+  const minimap = page.locator('.project-scroll-minimap')
+  const marker = minimap.locator('.project-scroll-minimap__viewport')
+  await expect(minimap).toHaveCount(0)
+
+  await page.setViewportSize({ width: 1101, height: 900 })
+  await expect(minimap).toHaveClass(/is-ready/)
+  await expect(minimap.locator('.project-scroll-minimap__clone img')).toHaveCount(5)
+  await expect(marker).toHaveAttribute('style', /translate3d/)
+  const beforeScroll = await marker.evaluate((element) => element.style.transform)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 3))
+  await expect.poll(() => marker.evaluate((element) => element.style.transform)).not.toBe(beforeScroll)
+
+  await page.setViewportSize({ width: 1100, height: 900 })
+  await expect(minimap).toHaveCount(0)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(minimap).toHaveClass(/is-ready/)
+  await expect(minimap.locator('.project-scroll-minimap__clone img')).toHaveCount(5)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/work/varia-praxisprojekt')
+  await expect(page.locator('.project-detail-hero')).toBeVisible()
+  await expect(minimap).toHaveCount(0)
+})
+
+test.describe('cover image sizes at 1x', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
+
+  test('Work and the gallery select cover sizes for their own crop and zoom', async ({ page }) => {
+    await page.goto('/work')
+    const currentSrc = (image: HTMLImageElement) => image.currentSrc
+    const projects = [
+      { slug: 'shrinkify-entwicklungsprojekt', heroWidth: 4320 },
+      { slug: 'varia-praxisprojekt', heroWidth: 2000 },
+    ]
+    const workCover = (slug: string) => page.locator(`.work-project__media[href="/work/${slug}"] img`)
+    for (const { slug } of projects) {
+      await expect.poll(() => workCover(slug).evaluate(currentSrc)).toMatch(/cover-card-w864h864-[^/]+\.avif$/)
+    }
+
+    await page.goto('/')
+    for (const { slug } of projects) {
+      for (const orientation of ['landscape', 'portrait']) {
+        const cover = page.locator(`.gallery-card--${orientation}[data-project-slug="${slug}"] img`).first()
+        await expect.poll(() => cover.evaluate(currentSrc)).toMatch(/gallery-cover-card-w1152h1152-[^/]+\.avif$/)
+      }
+    }
+
+    const detailCover = page.locator('.project-detail-page > .project-detail-content .project-detail-hero__image')
+    for (const { slug, heroWidth } of projects) {
+      await page.goto(`/work/${slug}`)
+      await expect.poll(() => detailCover.evaluate(currentSrc)).toMatch(new RegExp(`thumbnail-w${heroWidth}-[^/]+\\.avif$`))
+    }
+  })
+})
+
+test('gallery preserves project order and alternates card formats across repeated sets', async ({ page }) => {
+  await page.goto('/')
+  const track = page.locator('.gallery-slider-track')
+  const cards = track.locator('.gallery-card')
+  await expect(cards.first()).toBeAttached()
+
+  const sequence = await cards.evaluateAll((elements) =>
+    elements.map((card) => ({
+      landscape: card.classList.contains('gallery-card--landscape'),
+      slug: card.getAttribute('data-project-slug'),
+    })),
+  )
+
+  const projectOrder = [...new Set(sequence.map(({ slug }) => slug))]
+  expect(projectOrder.length).toBeGreaterThan(1)
+  for (const [index, card] of sequence.entries()) {
+    const next = sequence[(index + 1) % sequence.length]
+    expect(card.slug).toBe(projectOrder[index % projectOrder.length])
+    expect(next.landscape).not.toBe(card.landscape)
+  }
+  await expect(track.getByRole('article')).toHaveCount(projectOrder.length)
+})
+
 test('gallery interaction marker opens when hovering centered card', async ({ page }) => {
   await page.goto('/')
 
@@ -164,9 +433,8 @@ test.describe('windows chromium animation parity', () => {
 
     await page.getByRole('link', { name: 'INFO' }).click()
     await expect(page).toHaveURL(/\/info$/)
-    await expect
-      .poll(async () => ((await pageTransition.getAttribute('class')) ?? '').includes('is-transitioning'))
-      .toBe(false)
+    await expect(page.locator('.page-transition__current .info-page')).toBeVisible()
+    await expect(loader).toHaveCount(0)
 
     await page.evaluate(() => {
       window.scrollTo(0, document.documentElement.scrollHeight * 0.5)
@@ -225,6 +493,65 @@ test('footer contact overlay opens and closes with escape', async ({ page }) => 
 
   await page.keyboard.press('Escape')
   await expect(overlay).not.toHaveClass(/is-open/)
+})
+
+test('the shared photo loads eagerly on Home and stays off other cold entrances', async ({ page }) => {
+  const photoRequests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.includes('/motion-blur-hero-optimized-')) {
+      photoRequests.push(request.url())
+    }
+  })
+
+  for (const route of ['/work', '/info', '/work/shrinkify-entwicklungsprojekt', '/work/varia-praxisprojekt', '/privacy-policy', '/legal-notice', '/freetime']) {
+    await page.goto(route, { waitUntil: 'networkidle' })
+    expect(photoRequests, route).toEqual([])
+  }
+
+  await page.goto('/', { waitUntil: 'networkidle' })
+  expect([...new Set(photoRequests)]).toHaveLength(1)
+})
+
+test('the background starts loading before an offscreen footer enters view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  for (const route of ['/work', '/info']) {
+    await page.goto(route, { waitUntil: 'networkidle' })
+    const footer = page.locator('.footer-panel')
+    await expect(footer).toHaveCSS('background-image', 'none')
+
+    await footer.evaluate((panel) => {
+      const gap = panel.getBoundingClientRect().top - window.innerHeight
+      window.scrollTo(0, Math.max(1, Math.floor(gap - 400)))
+    })
+
+    await expect(footer).toHaveCSS('background-image', /motion-blur-hero-optimized/)
+    expect(await footer.evaluate((panel) => panel.getBoundingClientRect().top - window.innerHeight)).toBeGreaterThan(0)
+  }
+})
+
+test('Home defers the portrait until the visitor scrolls toward it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let portraitRequested = false
+  const isPortrait = (url: string) => new URL(url).pathname.includes('/personalpicSW-optimized-')
+  page.on('request', (request) => {
+    if (isPortrait(request.url())) portraitRequested = true
+  })
+
+  await page.goto('/', { waitUntil: 'networkidle' })
+  expect(portraitRequested).toBe(false)
+
+  const portrait = page.locator('.expertise-photo')
+  const portraitResponse = page.waitForResponse((response) => isPortrait(response.url()))
+  await portrait.evaluate((image) => {
+    const gap = image.getBoundingClientRect().top - window.innerHeight
+    window.scrollBy(0, gap - 400)
+  })
+  expect((await portraitResponse).ok()).toBe(true)
+  expect(await portrait.evaluate((image) => image.getBoundingClientRect().top)).toBeGreaterThan(844)
+  await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await portrait.scrollIntoViewIfNeeded()
+  await expect(portrait).toBeInViewport()
 })
 
 test('page-mode wheel deltas are normalized to significant pixel movement', async ({ page }) => {

@@ -8,6 +8,8 @@ This folder keeps original project media out of the web bundle.
 2. Create a folder in `content/projects/raw/<project-slug>/`.
 3. Add source images using this exact slot naming:
 - `thumbnail.<ext>`
+- `cover.<ext>` for an optional separate card image
+- `gallery-cover.<ext>` for optional artwork framed for the gallery zoom
 - `detail-01.<ext>`
 - `detail-02.<ext>`
 - `detail-03.<ext>`
@@ -23,7 +25,7 @@ Optional targeted runs:
 
 - Optimized responsive variants are written to `src/assets/projects/generated/<project-slug>/`.
 - Original uploads are copied to `content/projects/archive/<project-slug>/` as a non-bundled archive.
-- The same `thumbnail` source is used for both the Work card image and the Project page hero image.
+- The project hero uses `thumbnail`. The Work cards use `cover` when available and fall back to `thumbnail`. The gallery uses `gallery-cover` when available and otherwise uses the Work image.
 
 ## Notes
 

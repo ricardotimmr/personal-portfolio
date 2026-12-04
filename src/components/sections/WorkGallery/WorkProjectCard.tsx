@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { MouseEventHandler } from 'react'
 import ResponsiveImage from '../../common/ResponsiveImage'
+import { getCoverImageSizes } from '../../common/getCoverImageSizes'
 import { type ProjectRecord } from '../../../data/projects'
 
 type WorkProjectCardProps = {
@@ -9,7 +10,16 @@ type WorkProjectCardProps = {
   onProjectClick: MouseEventHandler<HTMLAnchorElement>
 }
 
+// Mirrors the media box dimensions in WorkPage.css.
+const coverSizes = [
+  { media: '(max-width: 768px)', width: 'calc(100vw - 32px)', height: 'clamp(360px, 122vw, 620px)' },
+  { media: '(max-width: 1100px)', width: 'clamp(290px, 42.727vw, 470px)', height: 'clamp(398px, 57.909vw, 640px)' },
+  { width: 'clamp(338px, 36.111vw, 520px)', height: 'clamp(464px, 49.722vw, 715px)' },
+]
+
 function WorkProjectCard({ project, onImageLoad, onProjectClick }: WorkProjectCardProps) {
+  const image = project.thumbnailImage
+
   return (
     <article className="work-project">
       <Link
@@ -20,7 +30,7 @@ function WorkProjectCard({ project, onImageLoad, onProjectClick }: WorkProjectCa
       >
         <ResponsiveImage
           className="work-project__image"
-          image={project.thumbnailImage}
+          image={{ ...image, sizes: getCoverImageSizes(image, coverSizes) }}
           loading="eager"
           onLoad={onImageLoad}
         />

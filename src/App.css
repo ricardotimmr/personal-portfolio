@@ -4,3 +4,11 @@
   min-height: 100svh;
   background: var(--color-black);
 }
+
+.legal-page-load-state {
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(120px, 10.417vw, 150px) clamp(32px, 8.333vw, 120px);
+  color: var(--color-black);
+  background: var(--color-white);
+}

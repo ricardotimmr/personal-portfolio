@@ -1,12 +1,9 @@
-import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
+import { useLegalLocale } from './useLegalLocale'
 import './LegalPages.css'
 
-type PrivacyLocale = 'de' | 'en'
-
 function PrivacyPolicyPage() {
-  const [locale, setLocale] = useState<PrivacyLocale>('de')
+  const { locale, selectLocale, hasChangedLocale } = useLegalLocale()
   const isGerman = locale === 'de'
 
   return (
@@ -16,7 +13,7 @@ function PrivacyPolicyPage() {
           <button
             type="button"
             className={`legal-page__lang-button ${isGerman ? 'is-active' : ''}`}
-            onClick={() => setLocale('de')}
+            onClick={() => selectLocale('de')}
             aria-pressed={isGerman}
           >
             DE
@@ -24,24 +21,22 @@ function PrivacyPolicyPage() {
           <button
             type="button"
             className={`legal-page__lang-button ${!isGerman ? 'is-active' : ''}`}
-            onClick={() => setLocale('en')}
+            onClick={() => selectLocale('en')}
             aria-pressed={!isGerman}
           >
             EN
           </button>
         </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
+        <div
+          role="region"
+          aria-live="polite"
+          aria-label={isGerman ? 'Datenschutzerklärung auf Deutsch' : 'Privacy Policy in English'}
+          lang={locale}
+        >
+          <div
             key={locale}
-            className="legal-page__locale-content"
-            role="region"
-            aria-live="polite"
-            aria-label={isGerman ? 'Datenschutzerklärung auf Deutsch' : 'Privacy Policy in English'}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className={`legal-page__locale-content${hasChangedLocale ? ' legal-page__locale-content--entering' : ''}`}
           >
             {isGerman ? (
               <>
@@ -331,8 +326,8 @@ function PrivacyPolicyPage() {
                 </Link>
               </p>
             </section>
-          </motion.div>
-        </AnimatePresence>
+          </div>
+        </div>
       </div>
     </main>
   )

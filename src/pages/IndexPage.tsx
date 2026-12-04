@@ -15,7 +15,7 @@ function IndexPage() {
       <section ref={heroSectionRef} className="index-section section--hero" />
       <GallerySection />
       <IndexExpertiseSection />
-      <SiteFooter />
+      <SiteFooter eagerBackground />
     </main>
   )
 }

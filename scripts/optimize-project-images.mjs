@@ -2,8 +2,11 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
+  rmSync,
   statSync,
   unlinkSync,
 } from 'node:fs'
@@ -24,11 +27,16 @@ const strictMaxSourcePixels = 8400
 const preserveQualityWhenSourceAtMostMegabytes = 2
 const preserveQualityWhenSourceMaxEdgeAtMostPx = 2600
 
+const thumbnailVariantPlan = {
+  widths: [640, 1280, 1920],
+  quality: { jpeg: 88, webp: 84, avif: 70 },
+  cardWidths: [576, 864, 1152, 1728, 2160],
+}
+
 const variantPlanBySlot = {
-  thumbnail: {
-    widths: [640, 1280, 1920],
-    quality: { jpeg: 88, webp: 84, avif: 70 },
-  },
+  thumbnail: thumbnailVariantPlan,
+  cover: thumbnailVariantPlan,
+  'gallery-cover': thumbnailVariantPlan,
   'detail-01': {
     widths: [960, 1600, 2400],
     quality: { jpeg: 90, webp: 86, avif: 72 },
@@ -47,7 +55,7 @@ const variantPlanBySlot = {
   },
 }
 
-const slots = ['thumbnail', 'detail-01', 'detail-02', 'detail-03', 'detail-04']
+const slots = Object.keys(variantPlanBySlot)
 const supportedCliOptions = new Set(['--project', '--slot'])
 
 function parseCliOptions() {
@@ -200,24 +208,35 @@ async function optimizeSlotImage(sharp, inputPath, outputBasePath, slotConfig) {
   const metadata = await sharp(inputPath).metadata()
   assertSourceWithinLimits(inputPath, metadata)
 
-  const encodePlan = getEncodePlan(inputPath, metadata, slotConfig)
+  const { width: sourceWidth, height: sourceHeight } = metadata.autoOrient ?? metadata
+  const encodePlan = getEncodePlan(inputPath, { width: sourceWidth, height: sourceHeight }, slotConfig)
   let outputBytes = 0
 
-  for (const width of encodePlan.widths) {
-    const base = sharp(inputPath).rotate().resize({ width, withoutEnlargement: true })
+  const originalWidths = encodePlan.widths.map((width) => ({ width, outputPrefix: outputBasePath }))
+  const cardWidths = (slotConfig.cardWidths ?? [])
+    .filter((width) => width < encodePlan.widths.at(-1) && !encodePlan.widths.includes(width))
+    .map((width) => ({
+      width,
+      outputPrefix: `${outputBasePath}-card`,
+      height: Math.round(sourceHeight * width / sourceWidth),
+    }))
 
-    const jpegOutput = `${outputBasePath}-w${width}.jpg`
+  for (const { width, outputPrefix, height } of [...originalWidths, ...cardWidths]) {
+    const base = sharp(inputPath).rotate().resize({ width, withoutEnlargement: true })
+    const output = `${outputPrefix}-w${width}${height ? `h${height}` : ''}`
+
+    const jpegOutput = `${output}.jpg`
     await base
       .clone()
       .jpeg({ quality: encodePlan.quality.jpeg, mozjpeg: true, progressive: true })
       .toFile(jpegOutput)
     outputBytes += statSync(jpegOutput).size
 
-    const webpOutput = `${outputBasePath}-w${width}.webp`
+    const webpOutput = `${output}.webp`
     await base.clone().webp({ quality: encodePlan.quality.webp, effort: 5 }).toFile(webpOutput)
     outputBytes += statSync(webpOutput).size
 
-    const avifOutput = `${outputBasePath}-w${width}.avif`
+    const avifOutput = `${output}.avif`
     await base
       .clone()
       .avif({ quality: encodePlan.quality.avif, effort: 5, chromaSubsampling: '4:4:4' })
@@ -234,25 +253,17 @@ async function optimizeSlotImage(sharp, inputPath, outputBasePath, slotConfig) {
   }
 }
 
-function removeExistingGeneratedSlotFiles(projectOutputDir, slot) {
-  if (!existsSync(projectOutputDir)) {
-    return
+function publishGeneratedSlot(projectOutputDir, stagingDir, slot) {
+  const newFiles = new Set(readdirSync(stagingDir))
+  const slotPattern = new RegExp(`^${slot}(?:-card)?-w[0-9]+(?:h[0-9]+)?\\.(?:jpe?g|avif|webp)$`, 'i')
+  const staleFiles = readdirSync(projectOutputDir).filter((file) => slotPattern.test(file) && !newFiles.has(file))
+
+  for (const file of newFiles) {
+    renameSync(path.join(stagingDir, file), path.join(projectOutputDir, file))
   }
-
-  const entryNames = readdirSync(projectOutputDir)
-  const slotPrefix = `${slot}-w`
-  entryNames.forEach((entryName) => {
-    if (!entryName.startsWith(slotPrefix)) {
-      return
-    }
-
-    const extension = path.extname(entryName).toLowerCase()
-    if (!['.jpg', '.jpeg', '.webp', '.avif'].includes(extension)) {
-      return
-    }
-
-    unlinkSync(path.resolve(projectOutputDir, entryName))
-  })
+  for (const file of staleFiles) {
+    unlinkSync(path.join(projectOutputDir, file))
+  }
 }
 
 async function run() {
@@ -312,15 +323,16 @@ async function run() {
     ensureDir(projectArchiveDir)
 
     for (const { slot, sourcePath } of slotSources) {
-      // Replace only this slot's generated variants, keep other slots intact.
-      removeExistingGeneratedSlotFiles(projectOutputDir, slot)
-
-      const sourceFileName = path.basename(sourcePath)
-      const archiveTarget = path.resolve(projectArchiveDir, sourceFileName)
-      cpSync(sourcePath, archiveTarget, { force: true })
-
-      const outputBasePath = path.resolve(projectOutputDir, slot)
-      const result = await optimizeSlotImage(sharp, sourcePath, outputBasePath, variantPlanBySlot[slot])
+      const stagingDir = mkdtempSync(path.join(projectOutputDir, `.${slot}-`))
+      let result
+      try {
+        const outputBasePath = path.join(stagingDir, slot)
+        result = await optimizeSlotImage(sharp, sourcePath, outputBasePath, variantPlanBySlot[slot])
+        cpSync(sourcePath, path.join(projectArchiveDir, path.basename(sourcePath)), { force: true })
+        publishGeneratedSlot(projectOutputDir, stagingDir, slot)
+      } finally {
+        rmSync(stagingDir, { recursive: true, force: true })
+      }
 
       totalInputBytes += result.inputBytes
       totalOutputBytes += result.outputBytes

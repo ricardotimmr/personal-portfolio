@@ -15,6 +15,7 @@ import {
 import { normalizeWheelDeltaToPixels } from '../../navigation/SmoothScroll/normalizeWheelDelta'
 import { type ResponsiveProjectImage, PROJECTS } from '../../../data/projects'
 import ResponsiveImage from '../../common/ResponsiveImage'
+import { getCoverImageSizes } from '../../common/getCoverImageSizes'
 import './GallerySection.css'
 
 type SlideOrientation = 'landscape' | 'portrait'
@@ -51,13 +52,38 @@ let persistedGalleryTrackX: number | null = null
 
 type MarkerPhase = 'idle' | 'open' | 'closing'
 
+// Mirrors the card dimensions in GallerySection.css before the parallax scale.
+const coverSizes = {
+  landscape: [
+    { media: '(max-width: 768px)', width: 'clamp(250px, 82vw, 360px)', height: 'clamp(150px, 49vw, 216px)' },
+    { media: '(max-width: 1024px)', width: 'clamp(340px, 66.406vw, 480px)', height: 'clamp(204px, 39.844vw, 288px)' },
+    { width: 'clamp(420px, 41.667vw, 600px)', height: 'clamp(252px, 25vw, 360px)' },
+  ],
+  portrait: [
+    { media: '(max-width: 768px)', width: 'clamp(190px, 62vw, 280px)', height: 'clamp(244px, 80vw, 360px)' },
+    { media: '(max-width: 1024px)', width: 'clamp(228px, 44.531vw, 320px)', height: 'clamp(292px, 57.031vw, 410px)' },
+    { width: 'clamp(294px, 29.167vw, 420px)', height: 'clamp(378px, 37.5vw, 540px)' },
+  ],
+}
+
 function buildSlides(): GallerySlide[] {
-  return PROJECTS.map((project) => ({
-    id: project.id,
-    orientation: project.orientation,
-    image: project.thumbnailImage,
-    slug: project.slug,
-  }))
+  const firstOrientation = PROJECTS[0]?.orientation ?? 'landscape'
+  const secondOrientation = firstOrientation === 'landscape' ? 'portrait' : 'landscape'
+  // Keep the project order on both passes so an odd list can alternate formats when it wraps.
+  const projects = PROJECTS.length % 2 === 0 ? PROJECTS : [...PROJECTS, ...PROJECTS]
+
+  return projects.map(({ id, slug, galleryImage }, index) => {
+    const orientation = index % 2 === 0 ? firstOrientation : secondOrientation
+    return {
+      id,
+      orientation,
+      image: {
+        ...galleryImage,
+        sizes: getCoverImageSizes(galleryImage, coverSizes[orientation], cardImageParallaxScale),
+      },
+      slug,
+    }
+  })
 }
 
 function supportsGalleryPointerInteraction(event: ReactPointerEvent<HTMLDivElement>) {
@@ -106,10 +132,6 @@ function GallerySection() {
   const [isDragging, setIsDragging] = useState(false)
 
   const gallerySlides = useMemo(() => buildSlides(), [])
-  const uniqueImageSources = useMemo(
-    () => Array.from(new Set(gallerySlides.map((slide) => slide.image.src))),
-    [gallerySlides],
-  )
 
   const applyTrackTransform = () => {
     const track = trackRef.current
@@ -409,21 +431,6 @@ function GallerySection() {
   }, [gallerySlides.length])
 
   useEffect(() => {
-    // Eager preload so images are already in cache before the section enters view.
-    const preloadedImages = uniqueImageSources.map((source) => {
-      const image = new Image()
-      image.src = source
-      return image
-    })
-
-    return () => {
-      preloadedImages.forEach((image) => {
-        image.src = ''
-      })
-    }
-  }, [uniqueImageSources])
-
-  useEffect(() => {
     const onWindowPointerMove = (event: PointerEvent) => {
       hasPointerPositionRef.current = true
       pointerXRef.current = event.clientX
@@ -661,6 +668,7 @@ function GallerySection() {
                   key={`${setIndex}-${slide.id}-${index}`}
                   className={`gallery-card gallery-card--${slide.orientation}`}
                   data-project-slug={slide.slug}
+                  aria-hidden={index >= PROJECTS.length || undefined}
                 >
                   <ResponsiveImage
                     image={slide.image}

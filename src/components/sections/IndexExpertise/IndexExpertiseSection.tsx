@@ -1,12 +1,33 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import personalPic from '../../../assets/images/personalpicSW-optimized.jpg'
 
 function IndexExpertiseSection() {
+  const portraitRef = useRef<HTMLImageElement>(null)
+  const [shouldLoadPortrait, setShouldLoadPortrait] = useState(() => typeof IntersectionObserver === 'undefined')
+
+  useEffect(() => {
+    const portrait = portraitRef.current
+    if (shouldLoadPortrait || !portrait) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) setShouldLoadPortrait(true)
+    }, { rootMargin: `${window.innerHeight}px 0px` })
+
+    observer.observe(portrait)
+    return () => observer.disconnect()
+  }, [shouldLoadPortrait])
+
   return (
     <section className="index-section section--expertise">
       <div className="expertise-layout">
         <div className="expertise-left">
-          <img className="expertise-photo" src={personalPic} alt="Ricardo Timm portrait" />
+          <img
+            ref={portraitRef}
+            className="expertise-photo"
+            src={shouldLoadPortrait ? personalPic : undefined}
+            alt="Ricardo Timm portrait"
+          />
 
           <div className="expertise-content">
             <h2 className="expertise-title">

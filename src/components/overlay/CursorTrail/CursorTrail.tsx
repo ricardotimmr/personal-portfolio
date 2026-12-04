@@ -10,7 +10,7 @@ function CursorTrail() {
       return
     }
 
-    let rafId = 0
+    let rafId: number | null = null
     let isVisible = false
     let targetX = 0
     let targetY = 0
@@ -19,15 +19,27 @@ function CursorTrail() {
 
     const cursorSize = 12
     const radius = cursorSize / 2
+    const settleDistance = 0.1
 
     const render = () => {
+      rafId = null
       currentX += (targetX - currentX) * 0.2
       currentY += (targetY - currentY) * 0.2
+
+      const hasSettled = Math.hypot(targetX - currentX, targetY - currentY) <= settleDistance
+      if (hasSettled) {
+        currentX = targetX
+        currentY = targetY
+      }
 
       trail.style.transform = `translate3d(${currentX - radius}px, ${currentY - radius}px, 0)`
       trail.style.opacity = isVisible ? '1' : '0'
 
-      rafId = window.requestAnimationFrame(render)
+      if (!hasSettled) scheduleRender()
+    }
+
+    const scheduleRender = () => {
+      rafId ??= window.requestAnimationFrame(render)
     }
 
     const onMouseMove = (event: MouseEvent) => {
@@ -40,18 +52,21 @@ function CursorTrail() {
       }
 
       isVisible = true
+      scheduleRender()
     }
 
     const onMouseLeave = () => {
+      if (!isVisible) return
+
       isVisible = false
+      scheduleRender()
     }
 
     window.addEventListener('mousemove', onMouseMove)
     document.addEventListener('mouseleave', onMouseLeave)
-    rafId = window.requestAnimationFrame(render)
 
     return () => {
-      window.cancelAnimationFrame(rafId)
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
       window.removeEventListener('mousemove', onMouseMove)
       document.removeEventListener('mouseleave', onMouseLeave)
     }

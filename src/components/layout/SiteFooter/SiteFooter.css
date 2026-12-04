@@ -18,7 +18,6 @@
   position: relative;
   min-height: calc(100vh - (var(--footer-frame) * 2));
   min-height: calc(100svh - (var(--footer-frame) * 2));
-  background-image: url('../../../assets/images/motion-blur-hero-optimized.jpg');
   background-position: center center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -27,6 +26,10 @@
   grid-template-columns: 1fr 1fr;
   grid-template-rows: auto 1fr auto;
   align-items: start;
+}
+
+.footer-panel[data-background-active] {
+  background-image: url('../../../assets/images/motion-blur-hero-optimized.jpg');
 }
 
 .footer-cta-link {

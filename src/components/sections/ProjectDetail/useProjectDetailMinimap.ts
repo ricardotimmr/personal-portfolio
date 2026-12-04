@@ -1,6 +1,18 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+
+// Match the existing display rule in ProjectDetailPage.css, including 1100px.
+const compactViewport = typeof window === 'undefined' ? null : window.matchMedia('(max-width: 1100px)')
+const getDesktopMinimap = () => compactViewport?.matches === false
+const getServerMinimap = () => false
+
+function subscribeToViewport(onChange: () => void) {
+  compactViewport?.addEventListener('change', onChange)
+  return () => compactViewport?.removeEventListener('change', onChange)
+}
 
 export function useProjectDetailMinimap(projectKey: string | undefined, isFrozen = false) {
+  const isDesktopMinimap = useSyncExternalStore(subscribeToViewport, getDesktopMinimap, getServerMinimap)
+  const showMinimap = isDesktopMinimap && Boolean(projectKey)
   const mainContentRef = useRef<HTMLDivElement | null>(null)
   const minimapRef = useRef<HTMLElement | null>(null)
   const minimapFrameRef = useRef<HTMLDivElement | null>(null)
@@ -9,7 +21,7 @@ export function useProjectDetailMinimap(projectKey: string | undefined, isFrozen
   const heroRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    if (!projectKey) {
+    if (!showMinimap) {
       return
     }
 
@@ -132,9 +144,10 @@ export function useProjectDetailMinimap(projectKey: string | undefined, isFrozen
         window.cancelAnimationFrame(rafId)
       }
     }
-  }, [isFrozen, projectKey])
+  }, [isFrozen, projectKey, showMinimap])
 
   return {
+    showMinimap,
     mainContentRef,
     minimapRef,
     minimapFrameRef,

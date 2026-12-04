@@ -20,6 +20,8 @@ export function useWorkProjectPanelState(
 
   const previousScrollSnapshotRef = useRef<{ y: number; h: number }>({ y: -1, h: -1 })
   const scrollDirectionRef = useRef<1 | -1>(1)
+  const pendingFrameRef = useRef<number | null>(null)
+  const forceUpdateRef = useRef(false)
 
   const updateScrollLinkedState = useCallback((force = false) => {
     if (isFrozen) {
@@ -144,35 +146,47 @@ export function useWorkProjectPanelState(
     setActiveProjectIndex((previousIndex) => (previousIndex === nextIndex ? previousIndex : nextIndex))
   }, [isFrozen, projectsLength, sectionRef])
 
+  const scheduleScrollLinkedUpdate = useCallback((force = false) => {
+    if (isFrozen) return
+
+    forceUpdateRef.current ||= force
+    if (pendingFrameRef.current !== null) return
+
+    pendingFrameRef.current = window.requestAnimationFrame(() => {
+      const forceUpdate = forceUpdateRef.current
+      pendingFrameRef.current = null
+      forceUpdateRef.current = false
+      updateScrollLinkedState(forceUpdate)
+    })
+  }, [isFrozen, updateScrollLinkedState])
+
   useEffect(() => {
-    if (isFrozen) {
-      return
-    }
+    if (isFrozen) return
 
-    let rafId = 0
-    let isFirstFrame = true
+    const onScroll = () => scheduleScrollLinkedUpdate()
+    const onLayoutChange = () => scheduleScrollLinkedUpdate(true)
+    const section = sectionRef.current
+    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(onLayoutChange) : null
 
-    const run = () => {
-      updateScrollLinkedState(isFirstFrame)
-      isFirstFrame = false
-      rafId = window.requestAnimationFrame(run)
-    }
-
-    rafId = window.requestAnimationFrame(run)
-
-    const onResize = () => updateScrollLinkedState(true)
-    window.addEventListener('resize', onResize)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onLayoutChange)
+    if (section) resizeObserver?.observe(section)
+    onLayoutChange()
 
     return () => {
-      window.removeEventListener('resize', onResize)
-      window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onLayoutChange)
+      resizeObserver?.disconnect()
+      if (pendingFrameRef.current !== null) window.cancelAnimationFrame(pendingFrameRef.current)
+      pendingFrameRef.current = null
+      forceUpdateRef.current = false
     }
-  }, [isFrozen, updateScrollLinkedState])
+  }, [isFrozen, scheduleScrollLinkedUpdate, sectionRef])
 
   return {
     activeProjectIndex,
     isPanelFadedOut,
     panelTransition,
-    updateScrollLinkedState,
+    scheduleScrollLinkedUpdate,
   }
 }
