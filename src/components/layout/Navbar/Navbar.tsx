@@ -6,7 +6,7 @@ import './Navbar.css'
 const navItems = [
   { label: 'HOME', to: '/' },
   { label: 'WORK', to: '/work' },
-  { label: 'FREETIME', to: '/freetime', isComingSoon: true },
+  { label: 'FREETIME', to: '/freetime', isComingSoon: false },
   { label: 'INFO', to: '/info' },
 ]
 

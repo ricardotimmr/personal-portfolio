@@ -1,0 +1,138 @@
+.freetime-page {
+  --freetime-rule: color-mix(in srgb, var(--color-black) 18%, transparent);
+  --freetime-muted: color-mix(in srgb, var(--color-black) 76%, var(--color-white));
+  background: var(--color-white);
+  color: var(--color-black);
+}
+
+.freetime-container {
+  width: min(100% - clamp(32px, 6.666vw, 96px), 1320px);
+  margin-inline: auto;
+}
+
+.freetime-hero {
+  padding-block: clamp(112px, 12.5vw, 180px) clamp(56px, 7.222vw, 104px);
+}
+
+.freetime-hero__feature {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  align-items: center;
+  gap: clamp(26px, 4.444vw, 64px);
+}
+
+.freetime-kicker {
+  margin: 0 0 clamp(16px, 2.083vw, 30px);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.12em;
+}
+
+.freetime-hero__title {
+  margin: 0;
+  font-size: clamp(2.75rem, 6.4vw, 5.75rem);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.07em;
+  line-height: 0.95;
+  overflow-wrap: anywhere;
+}
+
+.freetime-hero__title span {
+  display: block;
+  color: var(--color-signal-red);
+}
+
+.freetime-hero__copy {
+  max-width: 39ch;
+  margin: clamp(20px, 2.222vw, 32px) 0 18px;
+  color: var(--freetime-muted);
+  font-size: clamp(0.8125rem, 1.04vw, 0.9375rem);
+  line-height: 1.7;
+}
+
+.freetime-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid currentColor;
+  color: var(--color-black);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.freetime-link svg {
+  flex: 0 0 auto;
+}
+
+.freetime-link:hover,
+.freetime-link:focus-visible {
+  color: var(--color-signal-red);
+}
+
+.freetime-hero__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: color-mix(in srgb, var(--color-black) 8%, var(--color-white));
+  object-fit: cover;
+}
+
+.freetime-disciplines {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: clamp(32px, 4.444vw, 64px) 0 0;
+  padding: 0;
+  border-block: 1px solid var(--freetime-rule);
+  list-style: none;
+}
+
+.freetime-disciplines li {
+  padding: clamp(18px, 2.083vw, 30px);
+}
+
+.freetime-disciplines li + li {
+  border-inline-start: 1px solid var(--freetime-rule);
+}
+
+.freetime-disciplines h2 {
+  margin: 0;
+  color: var(--color-signal-red);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.freetime-disciplines p {
+  max-width: 35ch;
+  margin: 9px 0 0;
+  color: var(--freetime-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .freetime-hero__feature {
+    grid-template-columns: 1fr;
+  }
+
+  .freetime-hero__image {
+    aspect-ratio: 3 / 2;
+  }
+
+  .freetime-disciplines {
+    grid-template-columns: 1fr;
+  }
+
+  .freetime-disciplines li {
+    padding-inline: 0;
+  }
+
+  .freetime-disciplines li + li {
+    border-block-start: 1px solid var(--freetime-rule);
+    border-inline-start: 0;
+  }
+}
