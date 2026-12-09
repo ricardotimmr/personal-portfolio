@@ -79,6 +79,10 @@
   pointer-events: none !important;
 }
 
+.project-scroll-minimap__static {
+  background: color-mix(in srgb, var(--color-black) 6%, var(--color-white));
+}
+
 .project-scroll-minimap__viewport {
   position: absolute;
   left: 2px;

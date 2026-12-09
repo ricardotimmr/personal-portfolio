@@ -47,6 +47,17 @@ export function useProjectDetailMinimap(projectKey: string | undefined, isFrozen
     const clone = source.cloneNode(true) as HTMLElement
     clone.classList.add('project-scroll-minimap__clone')
     clone.setAttribute('aria-hidden', 'true')
+    clone.inert = true
+
+    const livePreview = source.querySelector<HTMLElement>('[data-minimap-static]')
+    const copiedPreview = clone.querySelector<HTMLElement>('[data-minimap-static]')
+    const staticPreview = copiedPreview ? document.createElement('div') : null
+    if (copiedPreview && staticPreview) {
+      staticPreview.className = copiedPreview.className
+      staticPreview.classList.add('project-scroll-minimap__static')
+      staticPreview.textContent = copiedPreview.dataset.minimapStatic ?? ''
+      copiedPreview.replaceWith(staticPreview)
+    }
 
     // The page-transition text reveal uses transient inline opacity/blur/transform styles.
     // If we snapshot those into the minimap clone, text can appear artificially lighter
@@ -129,9 +140,18 @@ export function useProjectDetailMinimap(projectKey: string | undefined, isFrozen
       rafId = window.requestAnimationFrame(updateAll)
     }
 
-    const resizeObserver = new ResizeObserver(requestUpdate)
-    resizeObserver.observe(source)
+    const updatePreviewHeight = () => {
+      if (livePreview && staticPreview) staticPreview.style.height = `${livePreview.offsetHeight}px`
+    }
 
+    const resizeObserver = new ResizeObserver(() => {
+      updatePreviewHeight()
+      requestUpdate()
+    })
+    resizeObserver.observe(source)
+    if (livePreview) resizeObserver.observe(livePreview)
+
+    updatePreviewHeight()
     window.addEventListener('scroll', requestUpdate, { passive: true })
     window.addEventListener('resize', requestUpdate)
     requestUpdate()

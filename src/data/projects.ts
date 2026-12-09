@@ -46,6 +46,7 @@ type ProjectContentRecord = {
   detail: ProjectNarrativeContent
   assets: {
     folder: string
+    useCoverAsHero?: boolean
     fallbackThumbnail: string
     fallbackDetails: [string, string, string, string]
   }
@@ -252,9 +253,10 @@ function buildProjects() {
   return input.filter(isProjectRecord).map((project) => {
     const { folder, fallbackThumbnail } = project.assets
     const cover = generatedVariantIndex.get(`${folder}::cover`)
+    const coverSlot = cover?.jpeg.length ? 'cover' : 'thumbnail'
     const thumbnailImage = resolveProjectImage(
       folder,
-      cover?.jpeg.length ? 'cover' : 'thumbnail',
+      coverSlot,
       fallbackThumbnail,
       thumbnailSizes,
       `${project.title} thumbnail`,
@@ -266,12 +268,14 @@ function buildProjects() {
       ? resolveProjectImage(folder, 'gallery-cover', fallbackThumbnail, thumbnailSizes, thumbnailImage.alt, true)
       : thumbnailImage
 
+    const useCoverAsHero = project.assets.useCoverAsHero === true && coverSlot === 'cover'
     const heroImage = resolveProjectImage(
       folder,
-      'thumbnail',
+      useCoverAsHero ? 'cover' : 'thumbnail',
       fallbackThumbnail,
       detailSizes,
       `${project.title} hero image`,
+      useCoverAsHero,
     )
 
     const detailImages = [

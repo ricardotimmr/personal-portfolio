@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import SiteFooter from '../components/layout/SiteFooter/SiteFooter'
 import WorkProjectCard from '../components/sections/WorkGallery/WorkProjectCard'
 import WorkProjectPanelContent from '../components/sections/WorkGallery/WorkProjectPanelContent'
@@ -7,6 +7,8 @@ import {
 } from '../components/sections/WorkGallery/useWorkProjectPanelState'
 import { PROJECTS } from '../data/projects'
 import './WorkPage.css'
+
+const projects = [...PROJECTS].reverse()
 
 const workCardAlignmentTargetViewportRatio = 0.5
 const workCardNavigationAlignmentThresholdPx = 6
@@ -19,7 +21,6 @@ type WorkPageProps = {
 }
 
 function WorkPage({ isPageTransitioning = false }: WorkPageProps) {
-  const projects = useMemo(() => PROJECTS, [])
   const sectionRef = useRef<HTMLElement | null>(null)
   const [navigationLockedProjectIndex, setNavigationLockedProjectIndex] = useState<number | null>(null)
   const shouldFreezePanelState = isPageTransitioning || navigationLockedProjectIndex !== null
@@ -170,7 +171,9 @@ function WorkPage({ isPageTransitioning = false }: WorkPageProps) {
           >
             <div className="work-project-panel-fixed__viewport">
               <div className="work-project-panel-fixed__sizer" aria-hidden="true">
-                <WorkProjectPanelContent project={activeProject} />
+                {projects.map((project) => (
+                  <WorkProjectPanelContent key={project.id} project={project} />
+                ))}
               </div>
 
               {activePanelTransition && outgoingProject && incomingProject ? (

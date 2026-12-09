@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import projectContent from '../../src/content/projects/projects.json' with { type: 'json' }
 
 const INTRO_SESSION_STORAGE_KEY = 'portfolio:intro-played'
 const THEME_STORAGE_KEY = 'rt-site-theme'
@@ -320,37 +321,49 @@ test('cursor blob responds to motion preference changes and ignores touch moveme
   await expect(trail.locator('circle')).toBeVisible()
 })
 
-test('Work keeps the panel direction, progress and fade after scroll and resize', async ({ page }) => {
+test('Work shows newest projects first and keeps the panel in sync during scroll and resize', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/work')
+
+  const expectedOrder = [...projectContent].reverse()
+  const cards = page.locator('.work-project__media')
+  await expect(cards).toHaveCount(expectedOrder.length)
+  expect(await cards.evaluateAll((elements) => elements.map((element) => element.getAttribute('href')))).toEqual(
+    expectedOrder.map(({ slug }) => `/work/${slug}`),
+  )
 
   const panel = page.locator('.work-project-panel-fixed')
   const layers = panel.locator('.work-project-panel-fixed__layer')
   const copies = layers.locator('.work-project__copy--project')
+  const [newest, previous] = expectedOrder.map(({ description }) => description.replace(/\s+/g, ''))
+  const panelDescriptions = () =>
+    copies.evaluateAll((elements) => elements.map((element) => element.textContent?.replace(/\s+/g, '')))
+  await expect.poll(panelDescriptions).toEqual([newest])
+
   const scrollTo = (y: number) => page.evaluate((position) => window.scrollTo(0, position), y)
   const outgoingOffset = () => layers.first().evaluate((element) => parseFloat(element.style.transform.split(',')[1]))
-  const boundaryY = await page.locator('.work-project__media').evaluateAll(([first, second]) => {
+  const boundaryY = await cards.evaluateAll(([first, second]) => {
     const boundary = (first.getBoundingClientRect().bottom + second.getBoundingClientRect().top) / 2
     return Math.round(window.scrollY + boundary - window.innerHeight / 2)
   })
 
   await scrollTo(boundaryY)
-  await expect(copies).toHaveText([/^Web-based file compression/, /^Interactive web tool/])
+  await expect.poll(panelDescriptions).toEqual([newest, previous])
   await expect.poll(outgoingOffset).toBeCloseTo(-50, 0)
 
   await scrollTo(boundaryY + 200)
-  await expect(copies).toHaveText([/^Interactive web tool/])
+  await expect.poll(panelDescriptions).toEqual([previous])
 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(panel).toHaveClass(/is-faded-out/)
 
   await scrollTo(boundaryY)
   await expect(panel).not.toHaveClass(/is-faded-out/)
-  await expect(copies).toHaveText([/^Interactive web tool/, /^Web-based file compression/])
+  await expect.poll(panelDescriptions).toEqual([previous, newest])
   await expect.poll(outgoingOffset).toBeCloseTo(50, 0)
 
   await page.setViewportSize({ width: 1440, height: 1220 })
-  await expect(copies).toHaveText([/^Interactive web tool/])
+  await expect.poll(panelDescriptions).toEqual([previous])
 })
 
 test('the project minimap mounts above 1100 pixels and follows scroll after resizing', async ({ page }) => {
@@ -385,32 +398,61 @@ test('the project minimap mounts above 1100 pixels and follows scroll after resi
 test.describe('cover image sizes at 1x', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
 
+  const projects = ['shrinkify-entwicklungsprojekt', 'varia-praxisprojekt', 'pp-trainer']
+  const currentSrc = (image: HTMLImageElement) => image.currentSrc
+
   test('Work and the gallery select cover sizes for their own crop and zoom', async ({ page }) => {
     await page.goto('/work')
-    const currentSrc = (image: HTMLImageElement) => image.currentSrc
-    const projects = [
-      { slug: 'shrinkify-entwicklungsprojekt', heroWidth: 4320 },
-      { slug: 'varia-praxisprojekt', heroWidth: 2000 },
-    ]
     const workCover = (slug: string) => page.locator(`.work-project__media[href="/work/${slug}"] img`)
-    for (const { slug } of projects) {
+    for (const slug of projects) {
       await expect.poll(() => workCover(slug).evaluate(currentSrc)).toMatch(/cover-card-w864h864-[^/]+\.avif$/)
     }
 
     await page.goto('/')
-    for (const { slug } of projects) {
-      for (const orientation of ['landscape', 'portrait']) {
-        const cover = page.locator(`.gallery-card--${orientation}[data-project-slug="${slug}"] img`).first()
-        await expect.poll(() => cover.evaluate(currentSrc)).toMatch(/gallery-cover-card-w1152h1152-[^/]+\.avif$/)
-      }
+    for (const slug of projects) {
+      const cover = page.locator(`.gallery-card[data-project-slug="${slug}"] img`).first()
+      await expect.poll(() => cover.evaluate(currentSrc)).toMatch(/gallery-cover-card-w1152h1152-[^/]+\.avif$/)
     }
 
     const detailCover = page.locator('.project-detail-page > .project-detail-content .project-detail-hero__image')
-    for (const { slug, heroWidth } of projects) {
+    for (const slug of projects) {
       await page.goto(`/work/${slug}`)
-      await expect.poll(() => detailCover.evaluate(currentSrc)).toMatch(new RegExp(`thumbnail-w${heroWidth}-[^/]+\\.avif$`))
+      await expect.poll(() => detailCover.evaluate(currentSrc)).toMatch(/cover-w1254-[^/]+\.avif$/)
     }
   })
+
+  test('detail covers use the smaller variants on a fresh mobile viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const detailCover = page.locator('.project-detail-page > .project-detail-content .project-detail-hero__image')
+    for (const slug of projects) {
+      await page.goto(`/work/${slug}`)
+      await expect.poll(() => detailCover.evaluate(currentSrc)).toMatch(/cover-card-w576h576-[^/]+\.avif$/)
+    }
+  })
+})
+
+test('PP Trainer opens from Work with its own interface captures and public site link', async ({ page }) => {
+  await page.goto('/work')
+  const card = page.locator('.work-project__media[href="/work/pp-trainer"]')
+  await card.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await card.click()
+  await expect(page).toHaveURL(/\/work\/pp-trainer$/)
+
+  const story = page.locator('.project-detail-page > .project-detail-content')
+  await expect(story.locator('.project-detail-title')).toHaveText('PP Trainer')
+  await expect(story.getByRole('link', { name: 'VISIT PAGE' })).toHaveAttribute(
+    'href',
+    'https://pp-trainer-web.vercel.app/',
+  )
+
+  const captures = story.locator('.project-detail-visual__image')
+  await expect(captures).toHaveCount(4)
+  for (const [index, slot] of ['01', '02', '03', '04'].entries()) {
+    const capture = captures.nth(index)
+    await capture.scrollIntoViewIfNeeded()
+    await expect.poll(() => capture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await expect(capture).toHaveAttribute('src', new RegExp(`detail-${slot}-w`))
+  }
 })
 
 test('gallery preserves project order and alternates card formats across repeated sets', async ({ page }) => {

@@ -18,6 +18,7 @@
     },
     "assets": {
       "folder": "shrinkify-entwicklungsprojekt",
+      "useCoverAsHero": true,
       "fallbackThumbnail": "maico-amorim-SJWPKMb9u-k-unsplash.jpg",
       "fallbackDetails": [
         "rene-wild-Oh3vQqRu0WU-unsplash.jpg",
@@ -46,6 +47,7 @@
     },
     "assets": {
       "folder": "varia-praxisprojekt",
+      "useCoverAsHero": true,
       "fallbackThumbnail": "maico-amorim-SJWPKMb9u-k-unsplash.jpg",
       "fallbackDetails": [
         "rene-wild-Oh3vQqRu0WU-unsplash.jpg",
@@ -79,6 +81,35 @@
       "fallbackDetails": [
         "rene-wild-Oh3vQqRu0WU-unsplash.jpg",
         "willian-justen-de-vasconcelos-nrO1MdlNelA-unsplash.jpg",
+        "atul-pandey-Mrhk78uramI-unsplash.jpg",
+        "martina-nette-uBjBr9CvNiw-unsplash.jpg"
+      ]
+    }
+  },
+  {
+    "id": "project-16",
+    "slug": "pp-trainer",
+    "title": "PP Trainer",
+    "orientation": "portrait",
+    "description": "Precision Pacers’ triathlon training workspace combines workout planning, Garmin and Strava activities, and performance tracking across swim, bike and run. An AI coach proposes sessions for athletes to review.",
+    "roles": [
+      "Product Design",
+      "Full-Stack Development"
+    ],
+    "visitUrl": "https://pp-trainer-web.vercel.app/",
+    "detail": {
+      "overviewHeadline": "One training workspace for swim, bike and run.",
+      "overviewMeta": "Athletes can plan training weeks, link completed activities to scheduled workouts and review their training load. The interface captures show the dashboard and weekly plan with sample training data.",
+      "processHeadline": "From recorded activities to reviewable training decisions.",
+      "processMeta": "The React and TypeScript interface connects to a Fastify API backed by PostgreSQL. The application normalizes activity data across sources and detects duplicates. The AI coach presents structured proposals for athletes to review and approve before applying them to their plan."
+    },
+    "assets": {
+      "folder": "pp-trainer",
+      "useCoverAsHero": true,
+      "fallbackThumbnail": "maico-amorim-SJWPKMb9u-k-unsplash.jpg",
+      "fallbackDetails": [
+        "rene-wild-Oh3vQqRu0WU-unsplash.jpg",
+        "willian-justen-de-vasconcellos-nrO1MdlNelA-unsplash.jpg",
         "atul-pandey-Mrhk78uramI-unsplash.jpg",
         "martina-nette-uBjBr9CvNiw-unsplash.jpg"
       ]

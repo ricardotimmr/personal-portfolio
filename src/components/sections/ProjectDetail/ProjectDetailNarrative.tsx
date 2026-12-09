@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react'
 import ResponsiveImage from '../../common/ResponsiveImage'
 import type { ProjectNarrativeContent, ResponsiveProjectImage } from '../../../data/projects'
 
 type ProjectDetailNarrativeProps = {
   narrative: ProjectNarrativeContent
+  afterOverview?: ReactNode
   detailImages: [
     ResponsiveProjectImage,
     ResponsiveProjectImage,
@@ -11,7 +13,7 @@ type ProjectDetailNarrativeProps = {
   ]
 }
 
-function ProjectDetailNarrative({ narrative, detailImages }: ProjectDetailNarrativeProps) {
+function ProjectDetailNarrative({ narrative, detailImages, afterOverview }: ProjectDetailNarrativeProps) {
   return (
     <>
       <div className="project-detail-overview project-detail-overview--right">
@@ -19,6 +21,8 @@ function ProjectDetailNarrative({ narrative, detailImages }: ProjectDetailNarrat
         <p className="project-detail-overview__headline">{narrative.overviewHeadline}</p>
         <p className="project-detail-overview__meta">{narrative.overviewMeta}</p>
       </div>
+
+      {afterOverview}
 
       <div className="project-detail-visual-stack" aria-hidden="true">
         <figure className="project-detail-visual">

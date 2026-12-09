@@ -4,6 +4,8 @@ import ResponsiveImage from '../components/common/ResponsiveImage'
 import ProjectDetailHeader from '../components/sections/ProjectDetail/ProjectDetailHeader'
 import ProjectDetailMinimap from '../components/sections/ProjectDetail/ProjectDetailMinimap'
 import ProjectDetailNarrative from '../components/sections/ProjectDetail/ProjectDetailNarrative'
+import MotionLabSection from '../components/sections/ProjectDetail/MotionLabSection'
+import VariaModuleSection from '../components/sections/ProjectDetail/VariaModuleSection'
 import { useProjectDetailMinimap } from '../components/sections/ProjectDetail/useProjectDetailMinimap'
 import { normalizeWheelDeltaToPixels } from '../components/navigation/SmoothScroll/normalizeWheelDelta'
 import { getProjectBySlug, PROJECTS } from '../data/projects'
@@ -290,7 +292,20 @@ function ProjectDetailPage({ isPageTransitioning = false }: ProjectDetailPagePro
             <ResponsiveImage image={project.heroImage} className="project-detail-hero__image" />
           </figure>
 
-          <ProjectDetailNarrative narrative={project.narrative} detailImages={project.detailImages} />
+          <ProjectDetailNarrative
+            narrative={project.narrative}
+            detailImages={project.detailImages}
+            afterOverview={(
+              <>
+                {project.slug === 'semantic-motion-framework' ? (
+                  <MotionLabSection visitUrl={project.visitUrl} isPageTransitioning={isPageTransitioning} />
+                ) : null}
+                {project.slug === 'varia-praxisprojekt' ? (
+                  <VariaModuleSection isPageTransitioning={isPageTransitioning} />
+                ) : null}
+              </>
+            )}
+          />
 
           <div
             className={`project-edge-hint-row project-edge-hint-row--bottom${edgeDirection === 'next' ? ' is-visible' : ''}`}

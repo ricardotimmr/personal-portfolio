@@ -1,0 +1,167 @@
+.motion-lab__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 12px;
+}
+
+.motion-lab__outcomes {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.motion-lab__outcomes legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.motion-lab__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.motion-lab__option,
+.motion-lab__motion label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.motion-lab__option {
+  padding: 0 10px;
+  border: 1px solid var(--project-demo-line);
+}
+
+.motion-lab__option:has(input:checked) {
+  border-color: var(--color-black);
+  background: var(--project-demo-surface);
+}
+
+.motion-lab input {
+  margin: 0;
+  accent-color: var(--color-black);
+}
+
+.motion-lab__motion {
+  display: grid;
+  justify-items: start;
+}
+
+.motion-lab__motion small {
+  margin-top: -6px;
+  color: var(--project-demo-copy);
+  font-size: 0.6875rem;
+}
+
+.motion-lab__motion label:has(input:disabled) {
+  cursor: default;
+}
+
+.motion-lab__stage {
+  display: grid;
+  place-items: center;
+  min-height: 9rem;
+  padding: 16px;
+  border: 1px solid var(--project-demo-line);
+  background: var(--project-demo-surface) var(--project-demo-pattern) 0 0 / 14px 14px;
+}
+
+.motion-lab__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.motion-lab__surface {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 8rem;
+  min-height: 2.875rem;
+  padding: 8px 14px;
+  border: 1px solid var(--color-black);
+  border-radius: 2px;
+  background: var(--color-black);
+  color: var(--color-white);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.motion-lab__action[data-result='error'] .motion-lab__surface {
+  border-color: var(--color-signal-red);
+  background: var(--color-white);
+  color: var(--color-signal-red);
+}
+
+.motion-lab__status {
+  position: relative;
+  margin: 10px 0 0;
+  min-height: 1.4em;
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+}
+
+.motion-lab__status[data-result='error'] {
+  color: var(--color-signal-red);
+}
+
+.motion-lab__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.motion-lab__rationale {
+  max-width: 62ch;
+  color: var(--project-demo-copy);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  margin: 5px 0 12px;
+}
+
+.motion-lab__code {
+  min-width: 0;
+  border-top: 1px solid var(--project-demo-line);
+}
+
+.motion-lab__code summary {
+  align-content: center;
+  width: fit-content;
+  min-height: 44px;
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.motion-lab__code pre {
+  max-width: 100%;
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  background: var(--project-demo-surface);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.motion-lab :is(button, input, summary, pre):focus-visible {
+  outline: 2px solid var(--color-signal-red);
+  outline-offset: 3px;
+}

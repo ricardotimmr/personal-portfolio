@@ -889,6 +889,7 @@ function PageTransition({
             } as PageTransitionOutgoingLayerStyle
           }
           aria-hidden="true"
+          inert
         >
           <div ref={outgoingMotionRef} className="page-transition__outgoing-motion">
             <div
@@ -916,7 +917,7 @@ function PageTransition({
       ) : null}
 
       {isTransitioning && incomingLocation ? (
-        <div className="page-transition__incoming-layer" aria-hidden="true">
+        <div className="page-transition__incoming-layer" aria-hidden="true" inert>
           <div ref={incomingMotionRef} className="page-transition__incoming-motion">
             <div className="page-transition__incoming-content">
               {renderRoute(incomingLocation)}

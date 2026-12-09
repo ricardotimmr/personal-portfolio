@@ -10,10 +10,11 @@ function WorkProjectPanelContent({ project }: WorkProjectPanelContentProps) {
       <div className="work-project__block work-project__block--project">
         <p className="work-project__label">PROJECT</p>
         <p className="work-project__copy work-project__copy--project">{project.description}</p>
-        <p className="work-project__hint" aria-hidden="true">
-          [CLICK PROJECT FOR MORE]
-        </p>
       </div>
+
+      <p className="work-project__hint" aria-hidden="true">
+        [CLICK PROJECT FOR MORE]
+      </p>
 
       <div className="work-project__block work-project__block--role">
         <p className="work-project__label">ROLE</p>

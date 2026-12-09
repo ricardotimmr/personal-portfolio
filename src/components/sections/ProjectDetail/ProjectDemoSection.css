@@ -1,0 +1,89 @@
+.project-demo {
+  --project-demo-line: color-mix(in srgb, var(--color-black) 22%, var(--color-white));
+  --project-demo-surface: color-mix(in srgb, var(--color-black) 5%, var(--color-white));
+  --project-demo-copy: color-mix(in srgb, var(--color-black) 78%, var(--color-white));
+  --project-demo-pattern: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--color-black) 16%, transparent) 0.7px,
+    transparent 0.9px
+  );
+  width: 100%;
+  margin-top: clamp(56px, 7.5vw, 108px);
+  padding-block: clamp(20px, 3vw, 40px);
+  border-block: 1px solid var(--project-demo-line);
+  color: var(--color-black);
+  scroll-margin-top: clamp(90px, 10vw, 136px);
+}
+
+.project-demo__header {
+  margin-bottom: clamp(18px, 2.8vw, 30px);
+}
+
+.project-demo__header h2 {
+  margin: 0;
+  font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.875rem);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+}
+
+.project-demo__header p {
+  margin: 8px 0 0;
+  max-width: 62ch;
+  color: var(--project-demo-copy);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.project-demo__panel {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  min-height: var(--project-demo-panel-height, 20rem);
+}
+
+.project-demo__placeholder,
+.project-demo__fallback {
+  min-height: 9rem;
+  border: 1px solid var(--project-demo-line);
+  background-color: var(--project-demo-surface);
+  background-image: var(--project-demo-pattern);
+  background-size: 14px 14px;
+}
+
+.project-demo__fallback {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 16px;
+  font-size: 0.8125rem;
+}
+
+.project-demo__placeholder {
+  align-self: stretch;
+  min-height: calc(var(--project-demo-panel-height, 20rem) - 4rem);
+}
+
+.project-demo__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 12px;
+  color: var(--color-black);
+  font-size: 0.8125rem;
+  text-underline-offset: 3px;
+}
+
+.project-demo__link:hover {
+  color: var(--color-signal-red);
+}
+
+.project-demo:focus-visible,
+.project-demo__link:focus-visible {
+  outline: 2px solid var(--color-signal-red);
+  outline-offset: 3px;
+}
+
+.varia-module {
+  --project-demo-panel-height: 28rem;
+}
