@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildRiverPath, getRiverCarPose, getRiverPoint, getRiverProgress, getStationReveal, stepRiverCar } from '../../src/pages/infoRiverReveal'
+import { buildRiverPath, getRiverMarkerPose, getRiverPoint, getRiverProgress, getStationReveal, stepRiverMarker } from '../../src/pages/infoRiverReveal'
 
 describe('info river geometry', () => {
   it('passes through every measured anchor with increasing control point heights', () => {
@@ -28,23 +28,23 @@ describe('info river geometry', () => {
     expect(getRiverPoint(samples, 1)).toEqual(samples[2])
   })
 
-  it('aligns the front of the car with the path', () => {
-    const right = getRiverCarPose([{ x: 0, y: 0 }, { x: 50, y: 50 }], 0.5, Math.hypot(50, 50))
-    const left = getRiverCarPose([{ x: 50, y: 0 }, { x: 0, y: 50 }], 0.5, Math.hypot(50, 50))
+  it('aligns the front of the bike with the path', () => {
+    const right = getRiverMarkerPose([{ x: 0, y: 0 }, { x: 50, y: 50 }], 0.5, Math.hypot(50, 50))
+    const left = getRiverMarkerPose([{ x: 50, y: 0 }, { x: 0, y: 50 }], 0.5, Math.hypot(50, 50))
     expect(right).toMatchObject({ x: 25, y: 25 })
     expect(right.angle).toBeCloseTo(-45)
     expect(left.angle).toBeCloseTo(45)
   })
 
   it('eases toward the target independently of the refresh rate and settles exactly', () => {
-    const first = stepRiverCar(0.25, 0.75, 1000 / 120, 1800)
-    const twice = stepRiverCar(first, 0.75, 1000 / 120, 1800)
-    const once = stepRiverCar(0.25, 0.75, 1000 / 60, 1800)
+    const first = stepRiverMarker(0.25, 0.75, 1000 / 120, 1800)
+    const twice = stepRiverMarker(first, 0.75, 1000 / 120, 1800)
+    const once = stepRiverMarker(0.25, 0.75, 1000 / 60, 1800)
     expect(first).toBeGreaterThan(0.25)
     expect(first).toBeLessThan(0.75)
     expect(once).toBeCloseTo(twice, 10)
-    expect(stepRiverCar(0.75, 0.25, 1000 / 60, 1800)).toBeCloseTo(1 - once, 10)
-    expect(stepRiverCar(0.75, 0.25, 400, 1800)).toBe(0.25)
+    expect(stepRiverMarker(0.75, 0.25, 1000 / 60, 1800)).toBeCloseTo(1 - once, 10)
+    expect(stepRiverMarker(0.75, 0.25, 400, 1800)).toBe(0.25)
   })
 
   it('fades stations on both sides of the reading line and gives tall cards more space', () => {

@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { buildRiverPath, getRiverCarPose, getRiverProgress, getStationReveal, stepRiverCar, type RiverPoint } from './infoRiverReveal'
+import { buildRiverPath, getRiverMarkerPose, getRiverProgress, getStationReveal, stepRiverMarker, type RiverPoint } from './infoRiverReveal'
 import './InfoMilestones.css'
 
 type RiverStation = {
@@ -99,13 +99,13 @@ function InfoMilestones({ isPageTransitioning }: { isPageTransitioning: boolean 
   const titleId = useId()
   const trackRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
-  const carRef = useRef<HTMLDivElement>(null)
+  const bikeRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
     const track = trackRef.current
     const svg = svgRef.current
-    const car = carRef.current
-    if (!track || !svg || !car) return
+    const bike = bikeRef.current
+    if (!track || !svg || !bike) return
 
     const paths = Array.from(svg.querySelectorAll('path'))
     const route = paths[0]
@@ -126,9 +126,9 @@ function InfoMilestones({ isPageTransitioning }: { isPageTransitioning: boolean 
     let trackTop = 0
     let viewportHeight = 1
     let drawnY: number | null = null
-    let carProgress: number | null = null
-    let targetCarProgress = 0
-    let previousCarFrame: number | null = null
+    let markerProgress: number | null = null
+    let targetMarkerProgress = 0
+    let previousMarkerFrame: number | null = null
     let frameId: number | null = null
     let layoutDirty = true
 
@@ -181,7 +181,7 @@ function InfoMilestones({ isPageTransitioning }: { isPageTransitioning: boolean 
     const drawRoad = (readingY: number) => {
       drawnY = readingY
       const progress = getRiverProgress(pathY, readingY)
-      targetCarProgress = Math.max(firstStationProgress, Math.min(lastStationProgress, progress))
+      targetMarkerProgress = Math.max(firstStationProgress, Math.min(lastStationProgress, progress))
       svg.style.setProperty('--river-offset', (1 - progress).toFixed(5))
       svg.style.setProperty('--river-mask-top', `${readingY - viewportHeight * READING_HEIGHT}px`)
 
@@ -208,8 +208,8 @@ function InfoMilestones({ isPageTransitioning }: { isPageTransitioning: boolean 
         layoutDirty = false
         measure()
         drawnY = null
-        carProgress = null
-        previousCarFrame = null
+        markerProgress = null
+        previousMarkerFrame = null
       }
 
       if (pathY.length < 2 || reducedMotion.matches) {
@@ -223,26 +223,26 @@ function InfoMilestones({ isPageTransitioning }: { isPageTransitioning: boolean 
       const readingMoved = drawnY !== readingY
       if (readingMoved) drawRoad(readingY)
 
-      const elapsedMs = previousCarFrame === null ? 1000 / 60 : Math.min(50, Math.max(0, now - previousCarFrame))
-      const previousProgress = carProgress
-      const jump = previousProgress === null || Math.abs(targetCarProgress - previousProgress) * pathLength > viewportHeight
-      carProgress = jump ? targetCarProgress : stepRiverCar(previousProgress, targetCarProgress, elapsedMs, pathLength)
+      const elapsedMs = previousMarkerFrame === null ? 1000 / 60 : Math.min(50, Math.max(0, now - previousMarkerFrame))
+      const previousProgress = markerProgress
+      const jump = previousProgress === null || Math.abs(targetMarkerProgress - previousProgress) * pathLength > viewportHeight
+      markerProgress = jump ? targetMarkerProgress : stepRiverMarker(previousProgress, targetMarkerProgress, elapsedMs, pathLength)
 
-      if (readingMoved || previousProgress !== carProgress) {
-        const { x, y, angle } = getRiverCarPose(pathSamples, carProgress, pathLength)
-        if (previousProgress !== carProgress) {
-          car.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${angle.toFixed(2)}deg)`
+      if (readingMoved || previousProgress !== markerProgress) {
+        const { x, y, angle } = getRiverMarkerPose(pathSamples, markerProgress, pathLength)
+        if (previousProgress !== markerProgress) {
+          bike.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${angle.toFixed(2)}deg)`
         }
 
         const screenPosition = READING_HEIGHT + (y - readingY) / viewportHeight
         const opacity = Math.min((screenPosition - 0.07) / 0.28, (0.94 - screenPosition) / 0.32)
         const opacityValue = Math.max(0, Math.min(1, opacity)).toFixed(3)
-        if (car.style.opacity !== opacityValue) car.style.opacity = opacityValue
+        if (bike.style.opacity !== opacityValue) bike.style.opacity = opacityValue
       }
 
-      const isDriving = carProgress !== targetCarProgress
-      previousCarFrame = isDriving ? now : null
-      if (isDriving) requestUpdate()
+      const isMoving = markerProgress !== targetMarkerProgress
+      previousMarkerFrame = isMoving ? now : null
+      if (isMoving) requestUpdate()
     }
 
     const requestUpdate = () => {
@@ -294,16 +294,18 @@ function InfoMilestones({ isPageTransitioning }: { isPageTransitioning: boolean 
           <path className="info-river-path info-river-path--middle" />
         </svg>
 
-        <div className="info-river-car" ref={carRef} aria-hidden="true">
-          <svg width="20" height="28" viewBox="-10 -14 20 28" focusable="false">
-            <path fill="#202124" d="M-7-8h2.5v5H-7zm11.5 0H7v5H4.5zM-7 4h2.5v5H-7zm11.5 0H7v5H4.5z" />
+        <div className="info-river-bike" ref={bikeRef} aria-hidden="true">
+          <svg width="24" height="36" viewBox="-12 -18 24 36" focusable="false" strokeLinecap="round" strokeLinejoin="round">
+            <g className="info-river-bike__wheels">
+              <ellipse cx="0" cy="-10.6" rx="3.55" ry="5.45" />
+              <ellipse cx="0" cy="10.6" rx="3.55" ry="5.45" />
+            </g>
+            <path className="info-river-bike__spokes" d="M0-14.5v7.8m-2.4-3.9h4.8M0 6.7v7.8m-2.4-3.9h4.8" />
             <path
-              className="info-river-car__body"
-              d="M-3.5-11.5h7q2 0 2.3 2.6l.6 15.5q0 4.9-3.4 5.2h-6q-3.4-.3-3.4-5.2L-5.8-9q.3-2.5 2.3-2.5Z"
+              className="info-river-bike__frame"
+              d="M0-10.6 4.1-5.1 1-1.3 0-10.6m4.1 5.5 1 8.6L1-1.3m4.1 4.8L0 10.6"
             />
-            <path fill="#2b3036" d="M-3.8-7q3.8-1 7.6 0l-.4 2h-6.8zm.1 8.6h7.4l.8 3.2q-4.5 1.4-9 0z" />
-            <path fill="#fff3e0" d="M-4.9 8.2l2.2.3v1.4l-1.6-.2zm9.8 0l-2.2.3v1.4l1.6-.2z" />
-            <path stroke="#782735" strokeWidth="1.25" strokeLinecap="round" d="M-4-9.6h1.3m5.4 0H4" />
+            <path className="info-river-bike__parts" d="M3.3-7.3 4.8-5.2m.3 8.7.7 1.8m-4.4 2.2c-1.9-.5-1.9-2.2-.3-2.4l6.5-.6c1.7-.1 2.3 1.4.7 2.2M1-1.3l-2.7.6m4.5-1.4 1.5-.3" />
           </svg>
         </div>
 

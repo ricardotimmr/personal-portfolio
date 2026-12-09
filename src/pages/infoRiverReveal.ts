@@ -1,7 +1,7 @@
 export type RiverPoint = { x: number; y: number }
 
-const CAR_RESPONSE_MS = 44
-const CAR_SETTLE_DISTANCE = 0.35
+const MARKER_RESPONSE_MS = 44
+const MARKER_SETTLE_DISTANCE = 0.35
 
 function smoothstep(value: number) {
   const clamped = Math.max(0, Math.min(1, value))
@@ -63,12 +63,12 @@ export function getRiverPoint(samples: RiverPoint[], progress: number) {
   }
 }
 
-export function stepRiverCar(current: number, target: number, elapsedMs: number, pathLength: number) {
-  const remaining = (current - target) * Math.exp(-elapsedMs / CAR_RESPONSE_MS)
-  return Math.abs(remaining) * pathLength <= CAR_SETTLE_DISTANCE ? target : target + remaining
+export function stepRiverMarker(current: number, target: number, elapsedMs: number, pathLength: number) {
+  const remaining = (current - target) * Math.exp(-elapsedMs / MARKER_RESPONSE_MS)
+  return Math.abs(remaining) * pathLength <= MARKER_SETTLE_DISTANCE ? target : target + remaining
 }
 
-export function getRiverCarPose(samples: RiverPoint[], progress: number, pathLength: number) {
+export function getRiverMarkerPose(samples: RiverPoint[], progress: number, pathLength: number) {
   const position = getRiverPoint(samples, progress)
   const lookAhead = 9 / pathLength
   const before = getRiverPoint(samples, Math.max(0, progress - lookAhead))

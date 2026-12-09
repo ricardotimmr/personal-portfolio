@@ -98,14 +98,14 @@ test('info station cards and the road stay aligned through resizing and larger t
   await expectLayout(1440)
 })
 
-test('info scroll fades stations and eases the car along the road in both directions', async ({ page }) => {
+test('info scroll fades stations and eases the bike along the road in both directions', async ({ page }) => {
   await page.goto('/info')
 
   const offset = () => getRoadOffset(page)
-  const car = page.locator('.info-river-car')
+  const bike = page.locator('.info-river-bike')
   const stationOpacities = () => page.locator('.info-river-station').evaluateAll((rows) =>
     rows.map((row) => Number(getComputedStyle(row).opacity)))
-  const carPose = () => car.evaluate((element) => {
+  const bikePose = () => bike.evaluate((element) => {
     const { a, b, m41: x, m42: y } = new DOMMatrixReadOnly(element.style.transform)
     const track = element.closest('.info-river-track')!.getBoundingClientRect()
     return { x, y, angle: Math.atan2(b, a) * 180 / Math.PI, readingY: innerHeight * 0.55 - track.top }
@@ -121,32 +121,32 @@ test('info scroll fades stations and eases the car along the road in both direct
 
   await moveReadingLine(0.55)
   await expect.poll(async () => {
-    const { y, readingY } = await carPose()
+    const { y, readingY } = await bikePose()
     return Math.abs(y - readingY)
   }).toBeLessThan(2)
-  const earlier = await carPose()
+  const earlier = await bikePose()
 
   const firstStep = await page.locator('.info-river-track').evaluate(async (track) => {
     const rect = track.getBoundingClientRect()
     const road = track.querySelector<SVGSVGElement>('.info-river-track__svg')!
-    const car = track.querySelector<HTMLElement>('.info-river-car')!
+    const bike = track.querySelector<HTMLElement>('.info-river-bike')!
     const previousOffset = road.style.getPropertyValue('--river-offset')
     window.scrollTo(0, window.scrollY + rect.top + rect.height * 0.6 - innerHeight * 0.55)
     for (let frame = 0; frame < 10 && road.style.getPropertyValue('--river-offset') === previousOffset; frame += 1) {
       await new Promise(requestAnimationFrame)
     }
-    return new DOMMatrixReadOnly(car.style.transform).m42
+    return new DOMMatrixReadOnly(bike.style.transform).m42
   })
   expect(firstStep).toBeGreaterThan(earlier.y + 4)
 
   await expect.poll(offset).toBeGreaterThan(0.25)
   await expect.poll(offset).toBeLessThan(0.55)
   await expect.poll(async () => {
-    const { y, readingY } = await carPose()
+    const { y, readingY } = await bikePose()
     return Math.abs(y - readingY)
   }).toBeLessThan(2)
   const middleOffset = await offset()
-  const middle = await carPose()
+  const middle = await bikePose()
   expect(firstStep).toBeLessThan(middle.y - 4)
   expect(middle.x).not.toBe(earlier.x)
   expect(Math.abs(middle.angle - earlier.angle)).toBeGreaterThan(3)
@@ -158,8 +158,8 @@ test('info scroll fades stations and eases the car along the road in both direct
 
   await moveReadingLine(0.55)
   await expect.poll(offset).toBeGreaterThan(middleOffset)
-  await expect.poll(async () => (await carPose()).x).toBeCloseTo(earlier.x, 0)
-  await expect.poll(async () => (await carPose()).y).toBeCloseTo(earlier.y, 0)
+  await expect.poll(async () => (await bikePose()).x).toBeCloseTo(earlier.x, 0)
+  await expect.poll(async () => (await bikePose()).y).toBeCloseTo(earlier.y, 0)
 
   await moveReadingLine(1)
   await expect.poll(offset).toBe(0)
@@ -168,14 +168,14 @@ test('info scroll fades stations and eases the car along the road in both direct
     y: (anchor as HTMLElement).offsetTop,
   }))
   await expect.poll(async () => {
-    const { x, y } = await carPose()
+    const { x, y } = await bikePose()
     return Math.hypot(x - last.x, y - last.y)
   }).toBeLessThan(2)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await moveReadingLine(0)
   await expect.poll(offset).toBe(0)
-  await expect(car).toBeHidden()
+  await expect(bike).toBeHidden()
   await expect.poll(stationOpacities).toEqual(Array(8).fill(1))
 })
 

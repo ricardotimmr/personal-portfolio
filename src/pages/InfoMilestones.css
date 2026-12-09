@@ -54,27 +54,48 @@
   mask-size: 100% var(--river-viewport-height);
 }
 
-.info-river-car {
+.info-river-bike {
   position: absolute;
-  inset: -14px auto auto -10px;
+  inset: -18px auto auto -12px;
   z-index: 1;
-  width: 20px;
-  height: 28px;
+  width: 24px;
+  height: 36px;
   pointer-events: none;
   visibility: hidden;
   opacity: 0;
   line-height: 0;
 }
 
-.has-scroll-reveal .info-river-car {
+.has-scroll-reveal .info-river-bike {
   visibility: visible;
   will-change: transform, opacity;
 }
 
-.info-river-car__body {
-  fill: var(--color-signal-red);
-  stroke: color-mix(in srgb, var(--color-signal-red) 80%, #141414);
-  stroke-width: 0.7;
+.info-river-bike__wheels {
+  fill: var(--color-white);
+  stroke: var(--color-black);
+  stroke-width: 1.6;
+}
+
+.info-river-bike__frame {
+  fill: none;
+  stroke: var(--color-signal-red);
+  stroke-width: 1.8;
+}
+
+.info-river-bike__parts,
+.info-river-bike__spokes {
+  fill: none;
+  stroke: var(--color-black);
+}
+
+.info-river-bike__parts {
+  stroke-width: 1.4;
+}
+
+.info-river-bike__spokes {
+  stroke-width: 0.6;
+  opacity: 0.6;
 }
 
 .info-river-path {
@@ -286,7 +307,7 @@
     mask-image: none;
   }
 
-  .has-scroll-reveal .info-river-car {
+  .has-scroll-reveal .info-river-bike {
     visibility: hidden;
   }
 
