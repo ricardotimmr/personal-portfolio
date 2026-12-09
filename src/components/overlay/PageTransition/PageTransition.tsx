@@ -35,6 +35,7 @@ const TEXT_REVEAL_SELECTOR =
 const TEXT_REVEAL_MEDIA_SELECTOR = 'img, picture, video, canvas, svg, iframe'
 const TEXT_REVEAL_EXCLUDE_SELECTOR =
   '[data-text-reveal-exclude], .project-edge-hint, .project-edge-hint__fill, .project-edge-line, .work-project-action, .work-project-action__text-wrap, .work-project-action__text'
+const TEXT_REVEAL_PRESERVE_LAYOUT_SELECTOR = '[data-text-reveal-preserve-layout]'
 const TEXT_REVEAL_TRIGGER_PROGRESS = 0.7
 const TEXT_REVEAL_BLUR_PX = 6
 const TEXT_REVEAL_OFFSET_Y = 6
@@ -189,7 +190,7 @@ function collectRevealTargets(root: HTMLElement, options: TextRevealOptions) {
       if (element.hasAttribute('hidden')) {
         return false
       }
-      if (element.matches(TEXT_REVEAL_EXCLUDE_SELECTOR) || element.closest(TEXT_REVEAL_EXCLUDE_SELECTOR)) {
+      if (element.matches(TEXT_REVEAL_PRESERVE_LAYOUT_SELECTOR) || element.closest(TEXT_REVEAL_EXCLUDE_SELECTOR)) {
         return false
       }
       const computedStyle = window.getComputedStyle(element)
@@ -218,7 +219,7 @@ function collectRevealTargets(root: HTMLElement, options: TextRevealOptions) {
   const lineRevealTargets: HTMLElement[] = []
   const fallbackTargets: HTMLElement[] = []
   textTargets.forEach((target) => {
-    if (!splitIntoLines) {
+    if (!splitIntoLines || target.closest(TEXT_REVEAL_PRESERVE_LAYOUT_SELECTOR)) {
       fallbackTargets.push(target)
       return
     }
@@ -346,6 +347,15 @@ function PageTransition({
       }
 
       if (activeTransitionTargetKeyRef.current === nextLocation.key) {
+        return
+      }
+
+      if (
+        nextLocation.pathname === currentDisplayLocation.pathname &&
+        nextLocation.search === currentDisplayLocation.search &&
+        nextLocation.hash !== currentDisplayLocation.hash
+      ) {
+        setDisplayLocation(nextLocation)
         return
       }
 

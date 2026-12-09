@@ -4,15 +4,30 @@
   left: 0;
   width: 12px;
   height: 12px;
-  border-radius: 999px;
   pointer-events: none;
   z-index: 90;
   opacity: 0;
-  background: #fff;
   mix-blend-mode: difference;
   transform: translate3d(-100px, -100px, 0);
   will-change: transform, opacity;
   transition: opacity 140ms ease;
+}
+
+.cursor-trail__shape {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #fff;
+}
+
+.cursor-trail__blob,
+.cursor-trail.is-deformed .cursor-trail__circle {
+  display: none;
+}
+
+.cursor-trail.is-deformed .cursor-trail__blob {
+  display: block;
 }
 
 @supports not (mix-blend-mode: difference) {
@@ -21,7 +36,7 @@
   }
 }
 
-@media (hover: none) {
+@media (any-hover: none), (prefers-reduced-motion: reduce) {
   .cursor-trail {
     display: none;
   }

@@ -54,6 +54,7 @@ function markIntroPlayedThisSession() {
 type AppRoutesProps = {
   routeLocation: Location
   isPageTransitioning: boolean
+  shouldDeferRouteScrollSync: boolean
 }
 
 function DeferredLegalPage({ name }: { name: LegalPageName }) {
@@ -79,14 +80,14 @@ function DeferredLegalPage({ name }: { name: LegalPageName }) {
   return pages[name]
 }
 
-function AppRoutes({ routeLocation, isPageTransitioning }: AppRoutesProps) {
+function AppRoutes({ routeLocation, isPageTransitioning, shouldDeferRouteScrollSync }: AppRoutesProps) {
   return (
     <Routes location={routeLocation}>
       <Route path="/" element={<IndexPage />} />
       <Route path="/work" element={<WorkPage isPageTransitioning={isPageTransitioning} />} />
       <Route path="/work/:projectSlug" element={<ProjectDetailPage isPageTransitioning={isPageTransitioning} />} />
       <Route path="/freetime" element={<FreetimePage />} />
-      <Route path="/info" element={<InfoPage />} />
+      <Route path="/info" element={<InfoPage isPageTransitioning={shouldDeferRouteScrollSync} />} />
       <Route path={privacyPolicyPath} element={<DeferredLegalPage name="privacyPolicy" />} />
       <Route path={legalNoticePath} element={<DeferredLegalPage name="legalNotice" />} />
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -145,7 +146,11 @@ function App() {
       <PageTransition
         prepareRoute={prepareLegalPageForNavigation}
         renderRoute={(routeLocation) => (
-          <AppRoutes routeLocation={routeLocation} isPageTransitioning={isPageTransitioning} />
+          <AppRoutes
+            routeLocation={routeLocation}
+            isPageTransitioning={isPageTransitioning}
+            shouldDeferRouteScrollSync={shouldDeferRouteScrollSync}
+          />
         )}
         onTransitioningChange={setIsPageTransitioning}
         onDisplayedLocationKeyChange={setDisplayedLocationKey}

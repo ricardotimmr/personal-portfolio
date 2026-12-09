@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useLocation, useNavigationType } from 'react-router-dom'
+import { createPath, useLocation, useNavigationType } from 'react-router-dom'
 import {
   PAGE_SCROLL_INERTIAL_LERP,
   PAGE_SCROLL_MAX_WHEEL_DELTA,
@@ -11,15 +11,27 @@ type SmoothScrollProps = {
   deferRouteSync?: boolean
 }
 
+function getScrollAnchor(hash: string) {
+  if (!hash) return null
+
+  try {
+    const element = document.getElementById(decodeURIComponent(hash.slice(1)))
+    return element?.hasAttribute('data-scroll-anchor') ? element : null
+  } catch {
+    return null
+  }
+}
+
 function SmoothScroll({ deferRouteSync = false }: SmoothScrollProps) {
   const frameIdRef = useRef<number | null>(null)
   const currentYRef = useRef(0)
   const targetYRef = useRef(0)
   const deferRouteSyncRef = useRef(deferRouteSync)
   const positionsRef = useRef<Map<string, number>>(new Map())
-  const activeLocationKeyRef = useRef('')
+  const activeLocationRef = useRef<{ key: string; url: string } | null>(null)
   const location = useLocation()
   const navigationType = useNavigationType()
+  const positionKey = `${location.key}:${createPath(location)}`
 
   useEffect(() => {
     deferRouteSyncRef.current = deferRouteSync
@@ -104,6 +116,8 @@ function SmoothScroll({ deferRouteSync = false }: SmoothScrollProps) {
     }
 
     const onScroll = () => {
+      if (deferRouteSyncRef.current) return
+
       const scrolledY = window.scrollY
 
       if (frameIdRef.current === null) {
@@ -111,9 +125,9 @@ function SmoothScroll({ deferRouteSync = false }: SmoothScrollProps) {
         targetYRef.current = scrolledY
       }
 
-      const key = activeLocationKeyRef.current
-      if (key) {
-        positionsRef.current.set(key, scrolledY)
+      const activeLocation = activeLocationRef.current
+      if (activeLocation?.url === window.location.href) {
+        positionsRef.current.set(activeLocation.key, scrolledY)
       }
     }
 
@@ -156,39 +170,30 @@ function SmoothScroll({ deferRouteSync = false }: SmoothScrollProps) {
       return
     }
 
-    const previousKey = activeLocationKeyRef.current
-    if (previousKey) {
-      positionsRef.current.set(previousKey, window.scrollY)
-    }
-
-    const stopAnimation = () => {
-      if (frameIdRef.current === null) {
-        return
-      }
-
+    if (frameIdRef.current !== null) {
       window.cancelAnimationFrame(frameIdRef.current)
       frameIdRef.current = null
     }
 
     const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
     const clampY = (value: number) => Math.min(maxScrollY, Math.max(0, value))
+    const restoredY = navigationType === 'POP' ? positionsRef.current.get(positionKey) : undefined
+    const anchor = getScrollAnchor(location.hash)
 
-    if (navigationType === 'POP') {
-      const restoredY = clampY(positionsRef.current.get(location.key) ?? window.scrollY)
-      stopAnimation()
-      currentYRef.current = restoredY
-      targetYRef.current = restoredY
-      window.scrollTo(0, restoredY)
+    if (anchor) {
+      anchor.scrollIntoView({ block: 'start' })
+      anchor.focus({ preventScroll: true })
+    } else if (restoredY !== undefined) {
+      window.scrollTo(0, clampY(restoredY))
     } else {
-      stopAnimation()
-      currentYRef.current = 0
-      targetYRef.current = 0
-      window.scrollTo(0, 0)
+      window.scrollTo(0, navigationType === 'POP' ? clampY(window.scrollY) : 0)
     }
 
-    activeLocationKeyRef.current = location.key
-    positionsRef.current.set(location.key, window.scrollY)
-  }, [deferRouteSync, location.key, navigationType])
+    currentYRef.current = window.scrollY
+    targetYRef.current = window.scrollY
+    activeLocationRef.current = { key: positionKey, url: window.location.href }
+    positionsRef.current.set(positionKey, window.scrollY)
+  }, [deferRouteSync, location.hash, navigationType, positionKey])
 
   return null
 }

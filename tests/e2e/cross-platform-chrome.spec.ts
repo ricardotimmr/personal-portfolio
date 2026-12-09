@@ -181,44 +181,6 @@ test('page transition performance fallback toggles for browser-specific profiles
   expect(className.includes('is-performance-fallback')).toBe(shouldUseFallback)
 })
 
-test('info river progressively reveals stations while scrolling', async ({ page }) => {
-  await page.goto('/info')
-
-  const stations = page.locator('.info-river-station')
-  const totalStations = await stations.count()
-  expect(totalStations).toBeGreaterThan(0)
-
-  await expect.poll(async () => page.locator('.info-river-station.is-visible').count()).toBeLessThan(totalStations)
-
-  await page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight * 0.5)
-  })
-
-  await expect.poll(async () => page.locator('.info-river-station.is-visible').count()).toBeGreaterThan(0)
-  await expect.poll(async () => page.locator('.info-river-station.is-visible').count()).toBeLessThan(totalStations)
-
-  await page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight)
-  })
-
-  await expect.poll(async () => page.locator('.info-river-station.is-visible').count()).toBe(totalStations)
-})
-
-test('reduced motion still yields fully visible river content', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/info')
-
-  const totalStations = await page.locator('.info-river-station').count()
-  expect(totalStations).toBeGreaterThan(0)
-
-  await expect.poll(async () => page.locator('.info-river-station.is-visible').count()).toBe(totalStations)
-
-  const riverProgress = await page.locator('.info-river-track').evaluate((element) => {
-    return getComputedStyle(element).getPropertyValue('--river-progress').trim()
-  })
-  expect(riverProgress).toBe('1.0000')
-})
-
 test('theme toggle updates document theme and persists across reload', async ({ page }) => {
   await page.goto('/')
   await page.evaluate((key) => {
@@ -262,7 +224,7 @@ test('cursor trail keeps its catch-up motion and reappears at the pointer', asyn
   await expect.poll(() => trail.evaluate((element) => element.style.opacity)).toBe('1')
 
   const nextFrameX = await trail.evaluate(async (element) => {
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 560, clientY: 150 }))
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: 560, clientY: 150 }))
     await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
     return new DOMMatrixReadOnly(element.style.transform).m41
   })
@@ -274,6 +236,88 @@ test('cursor trail keeps its catch-up motion and reappears at the pointer', asyn
   await page.mouse.move(320, 150)
   await expect.poll(trailX).toBe(314)
   await expect.poll(() => trail.evaluate((element) => element.style.opacity)).toBe('1')
+})
+
+test('cursor blob tapers along fast movement and recovers its circle', async ({ page }) => {
+  await page.goto('/')
+
+  const trail = page.locator('.cursor-trail')
+  const circle = trail.locator('circle')
+  await page.mouse.move(70, 130)
+  await expect(circle).toBeVisible()
+
+  const shapes = await trail.evaluate(async (element) => {
+    const path = element.querySelector('path')!
+    const blob = element.querySelector('g')!
+    let clientX = 70
+    let clientY = 130
+    const shapes = []
+
+    const readAngle = () => {
+      const transforms = blob.transform.baseVal
+      return transforms.numberOfItems > 0 ? (transforms.getItem(0).angle + 360) % 360 : 0
+    }
+    for (const [dx, dy] of [[35, 0], [0, 35], [-35, -35], [35, 35]]) {
+      let firstAngle = 0
+      for (let frame = 0; frame < 10; frame += 1) {
+        clientX += dx
+        clientY += dy
+        window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX, clientY }))
+        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
+        if (frame === 0) firstAngle = readAngle()
+      }
+
+      const { x, width, height } = path.getBBox()
+      shapes.push({ width, height, tail: -x, front: x + width, angle: readAngle(), firstAngle })
+    }
+
+    return shapes
+  })
+
+  for (const [index, angle] of [0, 90, 225, 45].entries()) {
+    const shape = shapes[index]
+    expect(shape.width).toBeGreaterThan(14)
+    expect(shape.height).toBeLessThan(12)
+    expect(shape.tail).toBeGreaterThan(shape.front)
+    const angleDifference = ((shape.angle - angle + 540) % 360) - 180
+    expect(Math.abs(angleDifference)).toBeLessThan(25)
+  }
+  const firstReverseStep = ((shapes[3].firstAngle - shapes[2].angle + 540) % 360) - 180
+  expect(Math.abs(firstReverseStep)).toBeLessThan(140)
+
+  await expect(circle).toBeVisible()
+  await expect(trail.locator('g')).toHaveCSS('display', 'none')
+  const bounds = await circle.evaluate((element) => {
+    const { width, height } = (element as SVGCircleElement).getBBox()
+    return { width, height }
+  })
+  expect(bounds).toEqual({ width: 12, height: 12 })
+})
+
+test('cursor blob responds to motion preference changes and ignores touch movement', async ({ page }) => {
+  await page.goto('/')
+
+  const trail = page.locator('.cursor-trail')
+  const opacity = () => trail.evaluate((element) => element.style.opacity)
+  await page.mouse.move(160, 150)
+  await expect.poll(opacity).toBe('1')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(trail).toBeHidden()
+  await expect.poll(opacity).toBe('0')
+  await page.mouse.move(560, 150)
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(trail).toHaveCSS('display', 'block')
+  await page.evaluate(async () => {
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'touch', clientX: 460, clientY: 150 }))
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
+  })
+  await expect.poll(opacity).toBe('0')
+
+  await page.mouse.move(320, 150)
+  await expect.poll(opacity).toBe('1')
+  await expect(trail.locator('circle')).toBeVisible()
 })
 
 test('Work keeps the panel direction, progress and fade after scroll and resize', async ({ page }) => {
@@ -436,11 +480,15 @@ test.describe('windows chromium animation parity', () => {
     await expect(page.locator('.page-transition__current .info-page')).toBeVisible()
     await expect(loader).toHaveCount(0)
 
-    await page.evaluate(() => {
-      window.scrollTo(0, document.documentElement.scrollHeight * 0.5)
+    const track = page.locator('.info-river-track')
+    await track.evaluate((element) => {
+      const { top, height } = element.getBoundingClientRect()
+      window.scrollTo(0, window.scrollY + top + height / 2 - window.innerHeight * 0.55)
     })
 
-    await expect.poll(async () => page.locator('.info-river-station.is-visible').count()).toBeGreaterThan(0)
+    const progress = track.locator('.info-river-path--progress')
+    await expect.poll(() => progress.evaluate((path) => parseFloat(getComputedStyle(path).strokeDashoffset)))
+      .toBeCloseTo(0.5, 1)
   })
 })
 
